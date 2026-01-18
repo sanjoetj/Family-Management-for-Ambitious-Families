@@ -1,15 +1,16 @@
 # Family Dashboard
 
 ## Overview
-A mobile family management app built with React Native (Expo) and Express.js backend. The app helps a family of four (Mom, Dad, 13-year-old son Alex, and 11-year-old daughter Emma) stay organized with personalized dashboards, weekly schedules, and goal tracking for financial and health milestones.
+A mobile family management app built with React Native (Expo) and Express.js backend. The app helps families stay organized with personalized dashboards, weekly schedules, and goal tracking for financial and health milestones. Supports multiple families with complete data isolation using unique family codes.
 
 ## Current State
 - **MVP Complete**: Family selection, personalized dashboards, weekly schedule view, goal tracking with milestones
+- **Multi-Family Support**: Each family has a unique code (e.g., "SMITH2024") for complete data isolation
 - **Family Management**: Full CRUD operations for family members (add, edit, delete)
 - **Goal Tracking**: Create/edit/delete goals, add milestones, toggle milestone completion, date tracking
 - **Schedule Integration**: Dashboard displays real-time schedule events filtered by current day
 - **Frontend**: React Native with Expo SDK 54, React Navigation 7, custom design system following design_guidelines.md
-- **Backend**: Express.js with in-memory storage for family members, goals, schedules, and settings
+- **Backend**: Express.js with PostgreSQL (Drizzle ORM) for persistent, multi-family data storage
 - **Data Sync**: React Query for data fetching with automatic cache invalidation
 
 ## Project Architecture
@@ -34,18 +35,20 @@ client/
 │   ├── familyData.ts          # Family member defaults and avatars
 │   └── theme.ts               # Colors, spacing, typography
 ├── context/
+│   ├── FamilyCodeContext.tsx  # Family code state (AsyncStorage persistence)
 │   └── FamilyContext.tsx      # Family member state (fetches from API)
 ├── navigation/
 │   ├── RootStackNavigator.tsx # Root navigation (Family Select, Main, GoalDetail)
 │   ├── MainTabNavigator.tsx   # Bottom tabs (Dashboard, Schedule, Goals, Profile)
 │   └── *StackNavigator.tsx    # Stack navigators for each tab
 └── screens/
+    ├── FamilyCodeScreen.tsx       # Family code entry (join/create family)
     ├── FamilySelectionScreen.tsx  # Initial member selection
     ├── DashboardScreen.tsx        # Today's date, schedule events, goal progress
     ├── ScheduleScreen.tsx         # Weekly schedule by day with CRUD
     ├── GoalsScreen.tsx            # All goals with filters and long-press delete
     ├── GoalDetailScreen.tsx       # Goal details, milestones, add milestone input
-    └── ProfileScreen.tsx          # Member profile, family management, settings
+    └── ProfileScreen.tsx          # Member profile, family code display, settings
 ```
 
 ### Backend Structure (server/)
@@ -53,7 +56,19 @@ client/
 server/
 ├── index.ts       # Express server with CORS, body parsing
 ├── routes.ts      # API route registration (family, goals, schedule, settings)
-└── storage.ts     # In-memory storage implementation
+├── db.ts          # PostgreSQL connection with Drizzle ORM
+└── storage.ts     # Database storage implementation with family code isolation
+```
+
+### Database Schema (shared/schema.ts)
+```
+Tables:
+├── families       # Family groups with unique codes
+├── familyMembers  # Family members scoped by familyCode
+├── goals          # Goals with member assignment and family scope
+├── milestones     # Goal milestones with completion tracking
+├── scheduleEvents # Schedule events with family scope
+└── memberSettings # Per-member settings with family scope
 ```
 
 ### API Endpoints
@@ -71,7 +86,7 @@ server/
    - Son (Alex): #6B9BD1 (sky blue)
    - Daughter (Emma): #C77EB5 (orchid)
 
-2. **Navigation Flow**: Family selection → Main tabs (Dashboard, Schedule, Goals, Profile)
+2. **Navigation Flow**: Family code entry → Family selection → Main tabs (Dashboard, Schedule, Goals, Profile)
 
 3. **State Management**: 
    - FamilyContext fetches members from API with React Query
@@ -84,6 +99,11 @@ server/
    - Dashboard displays current date formatted with day of week
 
 ## Recent Changes
+- January 2026: **Multi-Family Support** - Added family code system for complete data isolation between families
+- January 2026: Migrated from in-memory storage to PostgreSQL database with Drizzle ORM
+- January 2026: Added FamilyCodeScreen for entering/creating family codes
+- January 2026: Family code displayed on Profile screen with "Change Family" button
+- January 2026: All API requests include x-family-code header for data scoping
 - January 2026: Added family member CRUD operations (add/edit/delete via modal)
 - January 2026: Dashboard now displays real-time schedule events for today
 - January 2026: Added milestone creation directly from goal detail screen
