@@ -1,5 +1,5 @@
 import React, { useEffect } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, ActivityIndicator, View } from "react-native";
 import { NavigationContainer } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { KeyboardProvider } from "react-native-keyboard-controller";
@@ -21,16 +21,38 @@ import RootStackNavigator from "@/navigation/RootStackNavigator";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { FamilyProvider } from "@/context/FamilyContext";
 import { ThemeProvider, useThemeMode } from "@/context/ThemeContext";
+import { FamilyCodeProvider, useFamilyCode } from "@/context/FamilyCodeContext";
+import { FamilyCodeScreen } from "@/screens/FamilyCodeScreen";
 
 SplashScreen.preventAutoHideAsync();
 
 function AppContent() {
   const { isDark } = useThemeMode();
+  const { familyCode, isLoading } = useFamilyCode();
+  
+  if (isLoading) {
+    return (
+      <View style={[styles.loading, { backgroundColor: isDark ? "#1A1815" : "#FFFBF5" }]}>
+        <ActivityIndicator size="large" color="#7A6F9B" />
+      </View>
+    );
+  }
+  
+  if (!familyCode) {
+    return (
+      <>
+        <FamilyCodeScreen />
+        <StatusBar style={isDark ? "light" : "dark"} />
+      </>
+    );
+  }
   
   return (
     <>
       <NavigationContainer>
-        <RootStackNavigator />
+        <FamilyProvider>
+          <RootStackNavigator />
+        </FamilyProvider>
       </NavigationContainer>
       <StatusBar style={isDark ? "light" : "dark"} />
     </>
@@ -62,9 +84,9 @@ export default function App() {
           <GestureHandlerRootView style={styles.root}>
             <KeyboardProvider>
               <ThemeProvider>
-                <FamilyProvider>
+                <FamilyCodeProvider>
                   <AppContent />
-                </FamilyProvider>
+                </FamilyCodeProvider>
               </ThemeProvider>
             </KeyboardProvider>
           </GestureHandlerRootView>
@@ -77,5 +99,10 @@ export default function App() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
+  },
+  loading: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
