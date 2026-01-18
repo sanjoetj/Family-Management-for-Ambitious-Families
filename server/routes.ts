@@ -1,528 +1,633 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
-
-interface FamilyMember {
-  id: string;
-  name: string;
-  role: string;
-  age?: number;
-  color: string;
-  avatarUrl: string;
-  avatarUri?: string;
-}
-
-interface Milestone {
-  id: string;
-  title: string;
-  completed: boolean;
-  completedDate?: string;
-}
-
-interface Goal {
-  id: string;
-  title: string;
-  description: string;
-  category: "financial" | "health";
-  progress: number;
-  target: number;
-  unit: string;
-  memberId: string;
-  milestones: Milestone[];
-  createdAt: string;
-  targetDate?: string;
-}
-
-interface ScheduleEvent {
-  id: string;
-  title: string;
-  startTime: string;
-  endTime: string;
-  category: string;
-  memberId: string;
-  day: number;
-  date?: string;
-}
-
-interface Settings {
-  memberId: string;
-  notificationsEnabled: boolean;
-}
-
-const familyMembers: FamilyMember[] = [
-  { id: "mom", name: "Mom", role: "Parent", color: "#D97757", avatarUrl: "avatar-mom" },
-  { id: "dad", name: "Dad", role: "Parent", color: "#5B8A72", avatarUrl: "avatar-dad" },
-  { id: "son", name: "Alex", role: "Son", age: 13, color: "#6B9BD1", avatarUrl: "avatar-son" },
-  { id: "daughter", name: "Emma", role: "Daughter", age: 11, color: "#C77EB5", avatarUrl: "avatar-daughter" },
-];
-
-let memberIdCounter = 5;
-
-const goals: Goal[] = [
-  {
-    id: "g1",
-    title: "Emergency Fund",
-    description: "Build 6 months of expenses for financial security",
-    category: "financial",
-    progress: 4500,
-    target: 10000,
-    unit: "$",
-    memberId: "mom",
-    createdAt: "2025-07-18",
-    targetDate: "2026-07-18",
-    milestones: [
-      { id: "m1", title: "Save first $1,000", completed: true, completedDate: "2025-08-15" },
-      { id: "m2", title: "Reach $2,500", completed: true, completedDate: "2025-10-20" },
-      { id: "m3", title: "Reach $5,000", completed: false },
-      { id: "m4", title: "Complete goal", completed: false },
-    ],
-  },
-  {
-    id: "g2",
-    title: "Weekly Exercise",
-    description: "5 workout days per week for better health",
-    category: "health",
-    progress: 3,
-    target: 5,
-    unit: "days",
-    memberId: "mom",
-    createdAt: "2025-12-01",
-    milestones: [
-      { id: "m5", title: "Complete 1 week streak", completed: true, completedDate: "2025-12-08" },
-      { id: "m6", title: "Complete 4 week streak", completed: false },
-    ],
-  },
-  {
-    id: "g3",
-    title: "College Fund",
-    description: "Save for kids education and future opportunities",
-    category: "financial",
-    progress: 15000,
-    target: 50000,
-    unit: "$",
-    memberId: "mom",
-    createdAt: "2024-01-15",
-    targetDate: "2030-09-01",
-    milestones: [
-      { id: "m7", title: "Open 529 account", completed: true, completedDate: "2024-01-20" },
-      { id: "m8", title: "Reach $10,000", completed: true, completedDate: "2025-06-15" },
-      { id: "m9", title: "Reach $25,000", completed: false },
-    ],
-  },
-  {
-    id: "g4",
-    title: "Retirement Contribution",
-    description: "Max out 401k this year for long-term security",
-    category: "financial",
-    progress: 8000,
-    target: 22500,
-    unit: "$",
-    memberId: "dad",
-    createdAt: "2026-01-01",
-    targetDate: "2026-12-31",
-    milestones: [
-      { id: "m10", title: "Increase contribution to 15%", completed: true, completedDate: "2026-01-05" },
-      { id: "m11", title: "Reach 50% of goal", completed: false },
-      { id: "m12", title: "Max out contribution", completed: false },
-    ],
-  },
-  {
-    id: "g5",
-    title: "Run 100 Miles Monthly",
-    description: "Train for upcoming half marathon",
-    category: "health",
-    progress: 45,
-    target: 100,
-    unit: "miles",
-    memberId: "dad",
-    createdAt: "2026-01-01",
-    milestones: [
-      { id: "m13", title: "Complete first 25 miles", completed: true, completedDate: "2026-01-12" },
-      { id: "m14", title: "Reach 50 miles", completed: false },
-      { id: "m15", title: "Complete 100 miles", completed: false },
-    ],
-  },
-  {
-    id: "g6",
-    title: "Lower Cholesterol",
-    description: "Improve heart health through diet and exercise",
-    category: "health",
-    progress: 180,
-    target: 160,
-    unit: "mg/dL",
-    memberId: "dad",
-    createdAt: "2025-11-01",
-    targetDate: "2026-05-01",
-    milestones: [
-      { id: "m16", title: "Schedule doctor visit", completed: true, completedDate: "2025-11-10" },
-      { id: "m17", title: "Start Mediterranean diet", completed: true, completedDate: "2025-11-15" },
-    ],
-  },
-  {
-    id: "g7",
-    title: "Save for New Bike",
-    description: "Mountain bike for outdoor adventures",
-    category: "financial",
-    progress: 120,
-    target: 300,
-    unit: "$",
-    memberId: "son",
-    createdAt: "2025-10-01",
-    targetDate: "2026-04-01",
-    milestones: [
-      { id: "m18", title: "Save first $50", completed: true, completedDate: "2025-11-01" },
-      { id: "m19", title: "Reach halfway", completed: false },
-      { id: "m20", title: "Buy the bike!", completed: false },
-    ],
-  },
-  {
-    id: "g8",
-    title: "Make Varsity Basketball",
-    description: "Improve skills for next season tryouts",
-    category: "health",
-    progress: 60,
-    target: 100,
-    unit: "%",
-    memberId: "son",
-    createdAt: "2025-09-01",
-    targetDate: "2026-03-01",
-    milestones: [
-      { id: "m21", title: "Practice free throws daily", completed: true, completedDate: "2025-10-01" },
-      { id: "m22", title: "Improve dribbling", completed: true, completedDate: "2025-12-15" },
-      { id: "m23", title: "Increase endurance", completed: false },
-    ],
-  },
-  {
-    id: "g9",
-    title: "Save for Art Supplies",
-    description: "Professional art kit for creative projects",
-    category: "financial",
-    progress: 45,
-    target: 80,
-    unit: "$",
-    memberId: "daughter",
-    createdAt: "2025-11-01",
-    targetDate: "2026-02-01",
-    milestones: [
-      { id: "m24", title: "Start saving allowance", completed: true, completedDate: "2025-11-15" },
-      { id: "m25", title: "Reach halfway", completed: true, completedDate: "2025-12-20" },
-    ],
-  },
-  {
-    id: "g10",
-    title: "Complete All Swim Levels",
-    description: "Earn advanced swimmer badge",
-    category: "health",
-    progress: 3,
-    target: 5,
-    unit: "levels",
-    memberId: "daughter",
-    createdAt: "2025-06-01",
-    targetDate: "2026-08-01",
-    milestones: [
-      { id: "m26", title: "Complete level 1", completed: true, completedDate: "2025-06-30" },
-      { id: "m27", title: "Complete level 2", completed: true, completedDate: "2025-08-15" },
-      { id: "m28", title: "Complete level 3", completed: true, completedDate: "2025-11-10" },
-      { id: "m29", title: "Complete level 4", completed: false },
-      { id: "m30", title: "Complete level 5", completed: false },
-    ],
-  },
-  {
-    id: "g11",
-    title: "Read 20 Books",
-    description: "Summer reading challenge for fun and learning",
-    category: "health",
-    progress: 8,
-    target: 20,
-    unit: "books",
-    memberId: "daughter",
-    createdAt: "2025-06-01",
-    targetDate: "2026-08-31",
-    milestones: [
-      { id: "m31", title: "Read first 5 books", completed: true, completedDate: "2025-07-15" },
-      { id: "m32", title: "Reach halfway", completed: false },
-    ],
-  },
-];
-
-const scheduleEvents: ScheduleEvent[] = [
-  { id: "e1", title: "Morning Yoga", startTime: "6:30", endTime: "7:30", category: "health", memberId: "mom", day: 0 },
-  { id: "e2", title: "Work", startTime: "9:00", endTime: "17:00", category: "work", memberId: "mom", day: 0 },
-  { id: "e3", title: "Family Budget Review", startTime: "19:00", endTime: "20:00", category: "financial", memberId: "mom", day: 1 },
-  { id: "e4", title: "Pilates Class", startTime: "7:00", endTime: "8:00", category: "health", memberId: "mom", day: 2 },
-  { id: "e5", title: "Work", startTime: "9:00", endTime: "17:00", category: "work", memberId: "mom", day: 2 },
-  { id: "e6", title: "Doctor Appointment", startTime: "14:00", endTime: "15:00", category: "health", memberId: "mom", day: 4 },
-  { id: "e7", title: "Family Game Night", startTime: "19:00", endTime: "21:00", category: "family", memberId: "mom", day: 5 },
-  { id: "e8", title: "Morning Run", startTime: "6:00", endTime: "7:00", category: "health", memberId: "dad", day: 0 },
-  { id: "e9", title: "Work", startTime: "8:30", endTime: "17:30", category: "work", memberId: "dad", day: 0 },
-  { id: "e10", title: "Investment Review", startTime: "19:30", endTime: "20:30", category: "financial", memberId: "dad", day: 1 },
-  { id: "e11", title: "Work", startTime: "8:30", endTime: "17:30", category: "work", memberId: "dad", day: 2 },
-  { id: "e12", title: "Gym Session", startTime: "18:00", endTime: "19:00", category: "health", memberId: "dad", day: 3 },
-  { id: "e13", title: "Soccer with Alex", startTime: "10:00", endTime: "12:00", category: "family", memberId: "dad", day: 5 },
-  { id: "e14", title: "Financial Planning", startTime: "15:00", endTime: "16:00", category: "financial", memberId: "dad", day: 6 },
-  { id: "e15", title: "School", startTime: "8:00", endTime: "15:00", category: "school", memberId: "son", day: 0 },
-  { id: "e16", title: "Basketball Practice", startTime: "16:00", endTime: "17:30", category: "health", memberId: "son", day: 0 },
-  { id: "e17", title: "School", startTime: "8:00", endTime: "15:00", category: "school", memberId: "son", day: 1 },
-  { id: "e18", title: "Math Tutoring", startTime: "16:00", endTime: "17:00", category: "school", memberId: "son", day: 1 },
-  { id: "e19", title: "School", startTime: "8:00", endTime: "15:00", category: "school", memberId: "son", day: 2 },
-  { id: "e20", title: "Basketball Practice", startTime: "16:00", endTime: "17:30", category: "health", memberId: "son", day: 2 },
-  { id: "e21", title: "Soccer with Dad", startTime: "10:00", endTime: "12:00", category: "family", memberId: "son", day: 5 },
-  { id: "e22", title: "Gaming with Friends", startTime: "14:00", endTime: "16:00", category: "personal", memberId: "son", day: 6 },
-  { id: "e23", title: "School", startTime: "8:30", endTime: "15:30", category: "school", memberId: "daughter", day: 0 },
-  { id: "e24", title: "Piano Lesson", startTime: "16:30", endTime: "17:30", category: "personal", memberId: "daughter", day: 0 },
-  { id: "e25", title: "School", startTime: "8:30", endTime: "15:30", category: "school", memberId: "daughter", day: 1 },
-  { id: "e26", title: "Swimming Class", startTime: "17:00", endTime: "18:00", category: "health", memberId: "daughter", day: 1 },
-  { id: "e27", title: "School", startTime: "8:30", endTime: "15:30", category: "school", memberId: "daughter", day: 2 },
-  { id: "e28", title: "Art Club", startTime: "16:00", endTime: "17:30", category: "personal", memberId: "daughter", day: 3 },
-  { id: "e29", title: "Swimming Class", startTime: "10:00", endTime: "11:00", category: "health", memberId: "daughter", day: 5 },
-  { id: "e30", title: "Reading Time", startTime: "15:00", endTime: "16:00", category: "personal", memberId: "daughter", day: 6 },
-];
-
-const memberSettings: Map<string, Settings> = new Map([
-  ["mom", { memberId: "mom", notificationsEnabled: true }],
-  ["dad", { memberId: "dad", notificationsEnabled: true }],
-  ["son", { memberId: "son", notificationsEnabled: false }],
-  ["daughter", { memberId: "daughter", notificationsEnabled: false }],
-]);
-
-let goalIdCounter = 12;
-let eventIdCounter = 31;
-let milestoneIdCounter = 33;
+import { db } from "./db";
+import { families, familyMembers, goals, milestones, scheduleEvents, memberSettings } from "@shared/schema";
+import { eq, and } from "drizzle-orm";
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Family Member routes
-  app.get("/api/family-members", (_req, res) => {
-    res.json(familyMembers);
-  });
-
-  app.get("/api/family-members/:memberId", (req, res) => {
-    const { memberId } = req.params;
-    const member = familyMembers.find((m) => m.id === memberId);
-    if (!member) {
-      return res.status(404).json({ error: "Member not found" });
+  // Family routes - for joining/creating families by code
+  app.post("/api/families/join", async (req, res) => {
+    const { code } = req.body;
+    if (!code) {
+      return res.status(400).json({ error: "Family code is required" });
     }
-    res.json(member);
-  });
-
-  app.post("/api/family-members", (req, res) => {
-    const { name, role, age, color, avatarUrl, avatarUri } = req.body;
-    const newMember: FamilyMember = {
-      id: `member${memberIdCounter++}`,
-      name,
-      role,
-      age,
-      color: color || "#7A6F9B",
-      avatarUrl: avatarUrl || "avatar-default",
-      avatarUri,
-    };
-    familyMembers.push(newMember);
-    memberSettings.set(newMember.id, { memberId: newMember.id, notificationsEnabled: true });
-    res.status(201).json(newMember);
-  });
-
-  app.put("/api/family-members/:memberId", (req, res) => {
-    const { memberId } = req.params;
-    const memberIndex = familyMembers.findIndex((m) => m.id === memberId);
-    if (memberIndex === -1) {
-      return res.status(404).json({ error: "Member not found" });
+    
+    try {
+      // Check if family exists
+      const [existing] = await db.select().from(families).where(eq(families.code, code));
+      
+      if (existing) {
+        // Return existing family
+        return res.json(existing);
+      }
+      
+      // Create new family with this code
+      const [newFamily] = await db.insert(families).values({
+        code,
+        name: `Family ${code}`,
+      }).returning();
+      
+      // Seed default family members for new family
+      const defaultMembers = [
+        { familyCode: code, id: `${code}-mom`, name: "Mom", role: "Parent", color: "#D97757", avatar: "avatar-mom" },
+        { familyCode: code, id: `${code}-dad`, name: "Dad", role: "Parent", color: "#5B8A72", avatar: "avatar-dad" },
+        { familyCode: code, id: `${code}-son`, name: "Alex", role: "Son (13)", color: "#6B9BD1", avatar: "avatar-son" },
+        { familyCode: code, id: `${code}-daughter`, name: "Emma", role: "Daughter (11)", color: "#C77EB5", avatar: "avatar-daughter" },
+      ];
+      
+      await db.insert(familyMembers).values(defaultMembers);
+      
+      res.status(201).json(newFamily);
+    } catch (error) {
+      console.error("Error joining family:", error);
+      res.status(500).json({ error: "Failed to join family" });
     }
-    const { name, role, age, color, avatarUrl, avatarUri } = req.body;
-    familyMembers[memberIndex] = {
-      ...familyMembers[memberIndex],
-      ...(name !== undefined && { name }),
-      ...(role !== undefined && { role }),
-      ...(age !== undefined && { age }),
-      ...(color !== undefined && { color }),
-      ...(avatarUrl !== undefined && { avatarUrl }),
-      ...(avatarUri !== undefined && { avatarUri }),
-    };
-    res.json(familyMembers[memberIndex]);
   });
 
-  app.delete("/api/family-members/:memberId", (req, res) => {
-    const { memberId } = req.params;
-    const memberIndex = familyMembers.findIndex((m) => m.id === memberId);
-    if (memberIndex === -1) {
-      return res.status(404).json({ error: "Member not found" });
+  app.get("/api/families/:code", async (req, res) => {
+    const { code } = req.params;
+    try {
+      const [family] = await db.select().from(families).where(eq(families.code, code));
+      if (!family) {
+        return res.status(404).json({ error: "Family not found" });
+      }
+      res.json(family);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch family" });
     }
-    familyMembers.splice(memberIndex, 1);
-    memberSettings.delete(memberId);
-    res.status(204).send();
+  });
+
+  // Family Member routes - scoped by family code
+  app.get("/api/family-members", async (req, res) => {
+    const familyCode = req.headers["x-family-code"] as string;
+    if (!familyCode) {
+      return res.status(400).json({ error: "Family code header required" });
+    }
+    
+    try {
+      const members = await db.select().from(familyMembers).where(eq(familyMembers.familyCode, familyCode));
+      // Transform to match expected format
+      const formatted = members.map(m => ({
+        id: m.id,
+        name: m.name,
+        role: m.role,
+        color: m.color,
+        avatarUrl: m.avatar || "avatar-default",
+        avatarUri: m.photo,
+      }));
+      res.json(formatted);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch family members" });
+    }
+  });
+
+  app.get("/api/family-members/:memberId", async (req, res) => {
+    const { memberId } = req.params;
+    try {
+      const [member] = await db.select().from(familyMembers).where(eq(familyMembers.id, memberId));
+      if (!member) {
+        return res.status(404).json({ error: "Member not found" });
+      }
+      res.json({
+        id: member.id,
+        name: member.name,
+        role: member.role,
+        color: member.color,
+        avatarUrl: member.avatar || "avatar-default",
+        avatarUri: member.photo,
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch member" });
+    }
+  });
+
+  app.post("/api/family-members", async (req, res) => {
+    const familyCode = req.headers["x-family-code"] as string;
+    if (!familyCode) {
+      return res.status(400).json({ error: "Family code header required" });
+    }
+    
+    const { name, role, color, avatarUrl, avatarUri } = req.body;
+    try {
+      const [newMember] = await db.insert(familyMembers).values({
+        familyCode,
+        name,
+        role,
+        color: color || "#7A6F9B",
+        avatar: avatarUrl || "avatar-default",
+        photo: avatarUri,
+      }).returning();
+      
+      res.status(201).json({
+        id: newMember.id,
+        name: newMember.name,
+        role: newMember.role,
+        color: newMember.color,
+        avatarUrl: newMember.avatar || "avatar-default",
+        avatarUri: newMember.photo,
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create family member" });
+    }
+  });
+
+  app.put("/api/family-members/:memberId", async (req, res) => {
+    const { memberId } = req.params;
+    const { name, role, color, avatarUrl, avatarUri } = req.body;
+    
+    try {
+      const updates: any = {};
+      if (name !== undefined) updates.name = name;
+      if (role !== undefined) updates.role = role;
+      if (color !== undefined) updates.color = color;
+      if (avatarUrl !== undefined) updates.avatar = avatarUrl;
+      if (avatarUri !== undefined) updates.photo = avatarUri;
+      
+      const [updated] = await db.update(familyMembers)
+        .set(updates)
+        .where(eq(familyMembers.id, memberId))
+        .returning();
+      
+      if (!updated) {
+        return res.status(404).json({ error: "Member not found" });
+      }
+      
+      res.json({
+        id: updated.id,
+        name: updated.name,
+        role: updated.role,
+        color: updated.color,
+        avatarUrl: updated.avatar || "avatar-default",
+        avatarUri: updated.photo,
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update family member" });
+    }
+  });
+
+  app.delete("/api/family-members/:memberId", async (req, res) => {
+    const { memberId } = req.params;
+    try {
+      await db.delete(familyMembers).where(eq(familyMembers.id, memberId));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete family member" });
+    }
   });
 
   // Goals routes
-  app.get("/api/goals/:memberId", (req, res) => {
+  app.get("/api/goals/:memberId", async (req, res) => {
     const { memberId } = req.params;
-    const memberGoals = goals.filter((g) => g.memberId === memberId);
-    res.json(memberGoals);
-  });
-
-  app.get("/api/goals/detail/:goalId", (req, res) => {
-    const { goalId } = req.params;
-    const goal = goals.find((g) => g.id === goalId);
-    if (!goal) {
-      return res.status(404).json({ error: "Goal not found" });
+    const familyCode = req.headers["x-family-code"] as string;
+    if (!familyCode) {
+      return res.status(400).json({ error: "Family code header required" });
     }
-    res.json(goal);
-  });
-
-  app.post("/api/goals", (req, res) => {
-    const { title, description, category, target, unit, memberId, targetDate, milestones } = req.body;
-    const processedMilestones: Milestone[] = (milestones || []).map((m: { title: string; completed?: boolean }) => ({
-      id: `m${milestoneIdCounter++}`,
-      title: m.title,
-      completed: m.completed || false,
-    }));
-    const newGoal: Goal = {
-      id: `g${goalIdCounter++}`,
-      title,
-      description,
-      category,
-      progress: 0,
-      target,
-      unit,
-      memberId,
-      createdAt: new Date().toISOString().split("T")[0],
-      targetDate,
-      milestones: processedMilestones,
-    };
-    goals.push(newGoal);
-    res.status(201).json(newGoal);
-  });
-
-  app.put("/api/goals/:goalId", (req, res) => {
-    const { goalId } = req.params;
-    const goalIndex = goals.findIndex((g) => g.id === goalId);
-    if (goalIndex === -1) {
-      return res.status(404).json({ error: "Goal not found" });
+    
+    try {
+      const memberGoals = await db.select().from(goals)
+        .where(and(eq(goals.familyCode, familyCode), eq(goals.memberId, memberId)));
+      
+      // Get milestones for each goal
+      const goalsWithMilestones = await Promise.all(memberGoals.map(async (goal) => {
+        const goalMilestones = await db.select().from(milestones).where(eq(milestones.goalId, goal.id));
+        return {
+          id: goal.id,
+          title: goal.title,
+          description: goal.description || "",
+          category: goal.category,
+          progress: goal.progress,
+          target: goal.target,
+          unit: goal.unit,
+          memberId: goal.memberId,
+          createdAt: goal.createdAt.toISOString().split("T")[0],
+          targetDate: goal.targetDate?.toISOString().split("T")[0],
+          milestones: goalMilestones.map(m => ({
+            id: m.id,
+            title: m.title,
+            completed: m.completed,
+            completedDate: m.completedDate?.toISOString(),
+          })),
+        };
+      }));
+      
+      res.json(goalsWithMilestones);
+    } catch (error) {
+      console.error("Error fetching goals:", error);
+      res.status(500).json({ error: "Failed to fetch goals" });
     }
+  });
+
+  app.get("/api/goals/detail/:goalId", async (req, res) => {
+    const { goalId } = req.params;
+    try {
+      const [goal] = await db.select().from(goals).where(eq(goals.id, goalId));
+      if (!goal) {
+        return res.status(404).json({ error: "Goal not found" });
+      }
+      
+      const goalMilestones = await db.select().from(milestones).where(eq(milestones.goalId, goalId));
+      
+      res.json({
+        id: goal.id,
+        title: goal.title,
+        description: goal.description || "",
+        category: goal.category,
+        progress: goal.progress,
+        target: goal.target,
+        unit: goal.unit,
+        memberId: goal.memberId,
+        createdAt: goal.createdAt.toISOString().split("T")[0],
+        targetDate: goal.targetDate?.toISOString().split("T")[0],
+        milestones: goalMilestones.map(m => ({
+          id: m.id,
+          title: m.title,
+          completed: m.completed,
+          completedDate: m.completedDate?.toISOString(),
+        })),
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch goal" });
+    }
+  });
+
+  app.post("/api/goals", async (req, res) => {
+    const familyCode = req.headers["x-family-code"] as string;
+    if (!familyCode) {
+      return res.status(400).json({ error: "Family code header required" });
+    }
+    
+    const { title, description, category, target, unit, memberId, targetDate, milestones: inputMilestones } = req.body;
+    
+    try {
+      const [newGoal] = await db.insert(goals).values({
+        familyCode,
+        memberId,
+        title,
+        description,
+        category,
+        target,
+        unit,
+        progress: 0,
+        targetDate: targetDate ? new Date(targetDate) : null,
+      }).returning();
+      
+      // Create milestones if provided
+      const createdMilestones = [];
+      if (inputMilestones && inputMilestones.length > 0) {
+        for (const m of inputMilestones) {
+          const [newMilestone] = await db.insert(milestones).values({
+            goalId: newGoal.id,
+            title: m.title,
+            completed: m.completed || false,
+          }).returning();
+          createdMilestones.push({
+            id: newMilestone.id,
+            title: newMilestone.title,
+            completed: newMilestone.completed,
+          });
+        }
+      }
+      
+      res.status(201).json({
+        id: newGoal.id,
+        title: newGoal.title,
+        description: newGoal.description || "",
+        category: newGoal.category,
+        progress: newGoal.progress,
+        target: newGoal.target,
+        unit: newGoal.unit,
+        memberId: newGoal.memberId,
+        createdAt: newGoal.createdAt.toISOString().split("T")[0],
+        targetDate: newGoal.targetDate?.toISOString().split("T")[0],
+        milestones: createdMilestones,
+      });
+    } catch (error) {
+      console.error("Error creating goal:", error);
+      res.status(500).json({ error: "Failed to create goal" });
+    }
+  });
+
+  app.put("/api/goals/:goalId", async (req, res) => {
+    const { goalId } = req.params;
     const { title, description, category, progress, target, unit } = req.body;
-    goals[goalIndex] = {
-      ...goals[goalIndex],
-      ...(title !== undefined && { title }),
-      ...(description !== undefined && { description }),
-      ...(category !== undefined && { category }),
-      ...(progress !== undefined && { progress }),
-      ...(target !== undefined && { target }),
-      ...(unit !== undefined && { unit }),
-    };
-    res.json(goals[goalIndex]);
-  });
-
-  app.delete("/api/goals/:goalId", (req, res) => {
-    const { goalId } = req.params;
-    const goalIndex = goals.findIndex((g) => g.id === goalId);
-    if (goalIndex === -1) {
-      return res.status(404).json({ error: "Goal not found" });
+    
+    try {
+      const updates: any = {};
+      if (title !== undefined) updates.title = title;
+      if (description !== undefined) updates.description = description;
+      if (category !== undefined) updates.category = category;
+      if (progress !== undefined) updates.progress = progress;
+      if (target !== undefined) updates.target = target;
+      if (unit !== undefined) updates.unit = unit;
+      
+      const [updated] = await db.update(goals)
+        .set(updates)
+        .where(eq(goals.id, goalId))
+        .returning();
+      
+      if (!updated) {
+        return res.status(404).json({ error: "Goal not found" });
+      }
+      
+      const goalMilestones = await db.select().from(milestones).where(eq(milestones.goalId, goalId));
+      
+      res.json({
+        id: updated.id,
+        title: updated.title,
+        description: updated.description || "",
+        category: updated.category,
+        progress: updated.progress,
+        target: updated.target,
+        unit: updated.unit,
+        memberId: updated.memberId,
+        createdAt: updated.createdAt.toISOString().split("T")[0],
+        targetDate: updated.targetDate?.toISOString().split("T")[0],
+        milestones: goalMilestones.map(m => ({
+          id: m.id,
+          title: m.title,
+          completed: m.completed,
+          completedDate: m.completedDate?.toISOString(),
+        })),
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update goal" });
     }
-    goals.splice(goalIndex, 1);
-    res.status(204).send();
   });
 
-  app.patch("/api/goals/:goalId/milestones/:milestoneId", (req, res) => {
+  app.delete("/api/goals/:goalId", async (req, res) => {
+    const { goalId } = req.params;
+    try {
+      // Milestones are deleted via cascade
+      await db.delete(goals).where(eq(goals.id, goalId));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete goal" });
+    }
+  });
+
+  app.patch("/api/goals/:goalId/milestones/:milestoneId", async (req, res) => {
     const { goalId, milestoneId } = req.params;
     const { completed } = req.body;
-    const goal = goals.find((g) => g.id === goalId);
-    if (!goal) {
-      return res.status(404).json({ error: "Goal not found" });
-    }
-    const milestone = goal.milestones.find((m) => m.id === milestoneId);
-    if (!milestone) {
-      return res.status(404).json({ error: "Milestone not found" });
-    }
-    milestone.completed = completed;
-    milestone.completedDate = completed ? new Date().toISOString() : undefined;
     
-    // Update goal progress based on milestone completion
-    const completedCount = goal.milestones.filter((m) => m.completed).length;
-    const totalMilestones = goal.milestones.length;
-    if (totalMilestones > 0) {
-      goal.progress = Math.round((completedCount / totalMilestones) * goal.target);
+    try {
+      const [updatedMilestone] = await db.update(milestones)
+        .set({
+          completed,
+          completedDate: completed ? new Date() : null,
+        })
+        .where(eq(milestones.id, milestoneId))
+        .returning();
+      
+      if (!updatedMilestone) {
+        return res.status(404).json({ error: "Milestone not found" });
+      }
+      
+      // Get all milestones for this goal to calculate progress
+      const allMilestones = await db.select().from(milestones).where(eq(milestones.goalId, goalId));
+      const completedCount = allMilestones.filter(m => m.completed).length;
+      const totalMilestones = allMilestones.length;
+      
+      // Get goal to calculate progress
+      const [goal] = await db.select().from(goals).where(eq(goals.id, goalId));
+      if (!goal) {
+        return res.status(404).json({ error: "Goal not found" });
+      }
+      
+      // Update goal progress
+      const newProgress = totalMilestones > 0 ? Math.round((completedCount / totalMilestones) * goal.target) : 0;
+      const [updatedGoal] = await db.update(goals)
+        .set({ progress: newProgress })
+        .where(eq(goals.id, goalId))
+        .returning();
+      
+      res.json({
+        milestone: {
+          id: updatedMilestone.id,
+          title: updatedMilestone.title,
+          completed: updatedMilestone.completed,
+          completedDate: updatedMilestone.completedDate?.toISOString(),
+        },
+        goal: {
+          id: updatedGoal!.id,
+          title: updatedGoal!.title,
+          description: updatedGoal!.description || "",
+          category: updatedGoal!.category,
+          progress: updatedGoal!.progress,
+          target: updatedGoal!.target,
+          unit: updatedGoal!.unit,
+          memberId: updatedGoal!.memberId,
+          createdAt: updatedGoal!.createdAt.toISOString().split("T")[0],
+          targetDate: updatedGoal!.targetDate?.toISOString().split("T")[0],
+          milestones: allMilestones.map(m => ({
+            id: m.id,
+            title: m.title,
+            completed: m.id === milestoneId ? completed : m.completed,
+            completedDate: m.id === milestoneId && completed ? new Date().toISOString() : m.completedDate?.toISOString(),
+          })),
+        },
+      });
+    } catch (error) {
+      console.error("Error updating milestone:", error);
+      res.status(500).json({ error: "Failed to update milestone" });
     }
-    
-    res.json({ milestone, goal });
   });
 
-  app.post("/api/goals/:goalId/milestones", (req, res) => {
+  app.post("/api/goals/:goalId/milestones", async (req, res) => {
     const { goalId } = req.params;
     const { title } = req.body;
-    const goal = goals.find((g) => g.id === goalId);
-    if (!goal) {
-      return res.status(404).json({ error: "Goal not found" });
+    
+    try {
+      const [newMilestone] = await db.insert(milestones).values({
+        goalId,
+        title,
+        completed: false,
+      }).returning();
+      
+      res.status(201).json({
+        id: newMilestone.id,
+        title: newMilestone.title,
+        completed: newMilestone.completed,
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create milestone" });
     }
-    const newMilestone: Milestone = {
-      id: `m${milestoneIdCounter++}`,
-      title,
-      completed: false,
-    };
-    goal.milestones.push(newMilestone);
-    res.status(201).json(newMilestone);
   });
 
-  app.get("/api/schedule/:memberId", (req, res) => {
+  // Schedule routes
+  app.get("/api/schedule/:memberId", async (req, res) => {
     const { memberId } = req.params;
-    const memberEvents = scheduleEvents.filter((e) => e.memberId === memberId);
-    res.json(memberEvents);
+    const familyCode = req.headers["x-family-code"] as string;
+    if (!familyCode) {
+      return res.status(400).json({ error: "Family code header required" });
+    }
+    
+    try {
+      const events = await db.select().from(scheduleEvents)
+        .where(and(eq(scheduleEvents.familyCode, familyCode), eq(scheduleEvents.memberId, memberId)));
+      
+      res.json(events.map(e => ({
+        id: e.id,
+        title: e.title,
+        startTime: e.time.split("-")[0] || e.time,
+        endTime: e.time.split("-")[1] || e.time,
+        category: e.category || "default",
+        memberId: e.memberId,
+        day: parseInt(e.day) || 0,
+      })));
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch schedule" });
+    }
   });
 
-  app.post("/api/schedule", (req, res) => {
+  app.post("/api/schedule", async (req, res) => {
+    const familyCode = req.headers["x-family-code"] as string;
+    if (!familyCode) {
+      return res.status(400).json({ error: "Family code header required" });
+    }
+    
     const { title, startTime, endTime, category, memberId, day } = req.body;
-    const newEvent: ScheduleEvent = {
-      id: `e${eventIdCounter++}`,
-      title,
-      startTime,
-      endTime,
-      category,
-      memberId,
-      day,
-    };
-    scheduleEvents.push(newEvent);
-    res.status(201).json(newEvent);
+    
+    try {
+      const [newEvent] = await db.insert(scheduleEvents).values({
+        familyCode,
+        memberId,
+        title,
+        day: String(day),
+        time: `${startTime}-${endTime}`,
+        category,
+      }).returning();
+      
+      res.status(201).json({
+        id: newEvent.id,
+        title: newEvent.title,
+        startTime,
+        endTime,
+        category: newEvent.category,
+        memberId: newEvent.memberId,
+        day,
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to create event" });
+    }
   });
 
-  app.put("/api/schedule/:eventId", (req, res) => {
+  app.put("/api/schedule/:eventId", async (req, res) => {
     const { eventId } = req.params;
-    const eventIndex = scheduleEvents.findIndex((e) => e.id === eventId);
-    if (eventIndex === -1) {
-      return res.status(404).json({ error: "Event not found" });
-    }
     const { title, startTime, endTime, category, day } = req.body;
-    scheduleEvents[eventIndex] = {
-      ...scheduleEvents[eventIndex],
-      ...(title !== undefined && { title }),
-      ...(startTime !== undefined && { startTime }),
-      ...(endTime !== undefined && { endTime }),
-      ...(category !== undefined && { category }),
-      ...(day !== undefined && { day }),
-    };
-    res.json(scheduleEvents[eventIndex]);
+    
+    try {
+      const updates: any = {};
+      if (title !== undefined) updates.title = title;
+      if (startTime !== undefined && endTime !== undefined) updates.time = `${startTime}-${endTime}`;
+      if (category !== undefined) updates.category = category;
+      if (day !== undefined) updates.day = String(day);
+      
+      const [updated] = await db.update(scheduleEvents)
+        .set(updates)
+        .where(eq(scheduleEvents.id, eventId))
+        .returning();
+      
+      if (!updated) {
+        return res.status(404).json({ error: "Event not found" });
+      }
+      
+      const [start, end] = (updated.time || "").split("-");
+      res.json({
+        id: updated.id,
+        title: updated.title,
+        startTime: start,
+        endTime: end,
+        category: updated.category,
+        memberId: updated.memberId,
+        day: parseInt(updated.day) || 0,
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update event" });
+    }
   });
 
-  app.delete("/api/schedule/:eventId", (req, res) => {
+  app.delete("/api/schedule/:eventId", async (req, res) => {
     const { eventId } = req.params;
-    const eventIndex = scheduleEvents.findIndex((e) => e.id === eventId);
-    if (eventIndex === -1) {
-      return res.status(404).json({ error: "Event not found" });
+    try {
+      await db.delete(scheduleEvents).where(eq(scheduleEvents.id, eventId));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete event" });
     }
-    scheduleEvents.splice(eventIndex, 1);
-    res.status(204).send();
   });
 
-  app.get("/api/settings/:memberId", (req, res) => {
+  // Settings routes
+  app.get("/api/settings/:memberId", async (req, res) => {
     const { memberId } = req.params;
-    const settings = memberSettings.get(memberId);
-    if (!settings) {
-      return res.json({ memberId, notificationsEnabled: false });
+    const familyCode = req.headers["x-family-code"] as string;
+    if (!familyCode) {
+      return res.status(400).json({ error: "Family code header required" });
     }
-    res.json(settings);
+    
+    try {
+      const [settings] = await db.select().from(memberSettings)
+        .where(and(eq(memberSettings.familyCode, familyCode), eq(memberSettings.memberId, memberId)));
+      
+      if (!settings) {
+        return res.json({ memberId, notificationsEnabled: true, theme: "light" });
+      }
+      
+      res.json({
+        memberId: settings.memberId,
+        notificationsEnabled: settings.notifications,
+        theme: settings.theme,
+      });
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch settings" });
+    }
   });
 
-  app.patch("/api/settings/:memberId", (req, res) => {
+  app.patch("/api/settings/:memberId", async (req, res) => {
     const { memberId } = req.params;
-    const { notificationsEnabled } = req.body;
-    const existing = memberSettings.get(memberId) || { memberId, notificationsEnabled: false };
-    const updated = { ...existing, notificationsEnabled };
-    memberSettings.set(memberId, updated);
-    res.json(updated);
+    const familyCode = req.headers["x-family-code"] as string;
+    if (!familyCode) {
+      return res.status(400).json({ error: "Family code header required" });
+    }
+    
+    const { notificationsEnabled, theme } = req.body;
+    
+    try {
+      // Check if settings exist
+      const [existing] = await db.select().from(memberSettings)
+        .where(and(eq(memberSettings.familyCode, familyCode), eq(memberSettings.memberId, memberId)));
+      
+      if (existing) {
+        const updates: any = {};
+        if (notificationsEnabled !== undefined) updates.notifications = notificationsEnabled;
+        if (theme !== undefined) updates.theme = theme;
+        
+        const [updated] = await db.update(memberSettings)
+          .set(updates)
+          .where(eq(memberSettings.id, existing.id))
+          .returning();
+        
+        res.json({
+          memberId: updated!.memberId,
+          notificationsEnabled: updated!.notifications,
+          theme: updated!.theme,
+        });
+      } else {
+        const [created] = await db.insert(memberSettings).values({
+          familyCode,
+          memberId,
+          notifications: notificationsEnabled ?? true,
+          theme: theme ?? "light",
+        }).returning();
+        
+        res.json({
+          memberId: created.memberId,
+          notificationsEnabled: created.notifications,
+          theme: created.theme,
+        });
+      }
+    } catch (error) {
+      res.status(500).json({ error: "Failed to update settings" });
+    }
   });
 
   const httpServer = createServer(app);
