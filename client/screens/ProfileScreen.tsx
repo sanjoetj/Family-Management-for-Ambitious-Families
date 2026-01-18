@@ -1,26 +1,271 @@
+import React from "react";
+import { StyleSheet, View, Pressable, Dimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useNavigation, CommonActions } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { Image } from "expo-image";
+import Animated, { FadeInDown } from "react-native-reanimated";
+import { Feather } from "@expo/vector-icons";
+import * as Haptics from "expo-haptics";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
+import { ThemedText } from "@/components/ThemedText";
+import { FamilyMemberCard } from "@/components/FamilyMemberCard";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing } from "@/constants/theme";
+import { useFamily } from "@/context/FamilyContext";
+import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
+import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import { FamilyMember } from "@/constants/familyData";
+
+const { width } = Dimensions.get("window");
+const CARD_GAP = Spacing.md;
+const CARD_WIDTH = (width - Spacing.lg * 2 - CARD_GAP * 3) / 4;
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
+  const { currentMember, allMembers, setCurrentMemberId } = useFamily();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+
+  const memberColor = currentMember?.color || "#7A6F9B";
+
+  const handleSwitchMember = (member: FamilyMember) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setCurrentMemberId(member.id);
+  };
+
+  const handleLogout = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    navigation.dispatch(
+      CommonActions.reset({
+        index: 0,
+        routes: [{ name: "FamilySelection" }],
+      })
+    );
+  };
+
+  const settingsItems = [
+    { id: "notifications", icon: "bell" as const, label: "Notifications", onPress: () => {} },
+    { id: "appearance", icon: "moon" as const, label: "Appearance", onPress: () => {} },
+    { id: "privacy", icon: "lock" as const, label: "Privacy", onPress: () => {} },
+    { id: "help", icon: "help-circle" as const, label: "Help & Support", onPress: () => {} },
+  ];
 
   return (
     <KeyboardAwareScrollViewCompat
-      style={{ flex: 1, backgroundColor: theme.backgroundRoot }}
+      style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
       contentContainerStyle={{
         paddingTop: headerHeight + Spacing.xl,
-        paddingBottom: tabBarHeight + Spacing.xl,
+        paddingBottom: tabBarHeight + Spacing["2xl"],
         paddingHorizontal: Spacing.lg,
       }}
       scrollIndicatorInsets={{ bottom: insets.bottom }}
-    />
+    >
+      {currentMember ? (
+        <Animated.View
+          entering={FadeInDown.delay(100).springify()}
+          style={[styles.profileCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
+        >
+          <View
+            style={[
+              styles.avatarContainer,
+              {
+                backgroundColor: memberColor + "20",
+              },
+            ]}
+          >
+            <Image
+              source={currentMember.avatar}
+              style={styles.avatar}
+              contentFit="cover"
+            />
+          </View>
+          <ThemedText type="h2" style={{ color: theme.text }}>
+            {currentMember.name}
+          </ThemedText>
+          <ThemedText type="body" style={{ color: theme.textSecondary }}>
+            {currentMember.age ? `${currentMember.role}, ${currentMember.age} years old` : currentMember.role}
+          </ThemedText>
+          <View style={[styles.colorBar, { backgroundColor: memberColor }]} />
+        </Animated.View>
+      ) : null}
+
+      <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.section}>
+        <ThemedText type="h4" style={[styles.sectionTitle, { color: theme.text }]}>
+          Switch Family Member
+        </ThemedText>
+        <View style={styles.familyGrid}>
+          {allMembers.map((member) => (
+            <Pressable
+              key={member.id}
+              onPress={() => handleSwitchMember(member)}
+              style={({ pressed }) => [
+                styles.miniCard,
+                {
+                  backgroundColor: theme.backgroundDefault,
+                  borderColor: member.id === currentMember?.id ? member.color : theme.border,
+                  borderWidth: member.id === currentMember?.id ? 2 : 1,
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+              testID={`switch-member-${member.id}`}
+            >
+              <Image
+                source={member.avatar}
+                style={styles.miniAvatar}
+                contentFit="cover"
+              />
+              <ThemedText
+                type="small"
+                style={{
+                  color: member.id === currentMember?.id ? member.color : theme.text,
+                  fontWeight: member.id === currentMember?.id ? "600" : "400",
+                }}
+              >
+                {member.name}
+              </ThemedText>
+            </Pressable>
+          ))}
+        </View>
+      </Animated.View>
+
+      <Animated.View entering={FadeInDown.delay(300).springify()} style={styles.section}>
+        <ThemedText type="h4" style={[styles.sectionTitle, { color: theme.text }]}>
+          Settings
+        </ThemedText>
+        <View style={[styles.settingsCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
+          {settingsItems.map((item, index) => (
+            <Pressable
+              key={item.id}
+              onPress={item.onPress}
+              style={({ pressed }) => [
+                styles.settingsItem,
+                {
+                  borderBottomColor: theme.border,
+                  borderBottomWidth: index < settingsItems.length - 1 ? 1 : 0,
+                  opacity: pressed ? 0.7 : 1,
+                },
+              ]}
+              testID={`settings-${item.id}`}
+            >
+              <View style={[styles.settingsIcon, { backgroundColor: memberColor + "15" }]}>
+                <Feather name={item.icon} size={18} color={memberColor} />
+              </View>
+              <ThemedText type="body" style={{ color: theme.text, flex: 1 }}>
+                {item.label}
+              </ThemedText>
+              <Feather name="chevron-right" size={20} color={theme.textSecondary} />
+            </Pressable>
+          ))}
+        </View>
+      </Animated.View>
+
+      <Animated.View entering={FadeInDown.delay(400).springify()} style={styles.section}>
+        <Pressable
+          onPress={handleLogout}
+          style={({ pressed }) => [
+            styles.logoutButton,
+            {
+              backgroundColor: theme.backgroundDefault,
+              borderColor: theme.error,
+              opacity: pressed ? 0.8 : 1,
+            },
+          ]}
+          testID="logout-button"
+        >
+          <Feather name="log-out" size={18} color={theme.error} />
+          <ThemedText type="body" style={{ color: theme.error, fontWeight: "500" }}>
+            Switch Account
+          </ThemedText>
+        </Pressable>
+      </Animated.View>
+    </KeyboardAwareScrollViewCompat>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+  profileCard: {
+    alignItems: "center",
+    padding: Spacing["2xl"],
+    borderRadius: BorderRadius.xl,
+    borderWidth: 1,
+    marginBottom: Spacing["2xl"],
+    gap: Spacing.sm,
+    ...Shadows.md,
+  },
+  avatarContainer: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: Spacing.sm,
+  },
+  avatar: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+  },
+  colorBar: {
+    width: 40,
+    height: 4,
+    borderRadius: 2,
+    marginTop: Spacing.sm,
+  },
+  section: {
+    marginBottom: Spacing["2xl"],
+  },
+  sectionTitle: {
+    marginBottom: Spacing.md,
+  },
+  familyGrid: {
+    flexDirection: "row",
+    gap: CARD_GAP,
+  },
+  miniCard: {
+    flex: 1,
+    alignItems: "center",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    gap: Spacing.xs,
+  },
+  miniAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+  },
+  settingsCard: {
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  settingsItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.lg,
+    gap: Spacing.md,
+  },
+  settingsIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  logoutButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    gap: Spacing.sm,
+  },
+});
