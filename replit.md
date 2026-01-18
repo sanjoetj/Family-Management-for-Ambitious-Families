@@ -89,6 +89,11 @@ server/
 - January 2026: Added milestone creation directly from goal detail screen
 - January 2026: Implemented date tracking throughout (goal dates, milestone completion dates)
 - January 2026: FamilyContext now fetches from API instead of static data
+- January 2026: Schedule tab shows full date header (e.g., "Sunday, January 18")
+- January 2026: Profile picture upload support for family members (via expo-image-picker)
+- January 2026: Milestone creation during goal setup with numbered display
+- January 2026: Unit badge displayed on goal detail milestones section
+- January 2026: Milestone completion now automatically updates goal progress (calculated as completedMilestones/totalMilestones * target)
 
 ## User Preferences
 - Family-friendly, warm design aesthetic

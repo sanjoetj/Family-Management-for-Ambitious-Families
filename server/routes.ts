@@ -367,6 +367,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/goals", (req, res) => {
     const { title, description, category, target, unit, memberId, targetDate, milestones } = req.body;
+    const processedMilestones: Milestone[] = (milestones || []).map((m: { title: string; completed?: boolean }) => ({
+      id: `m${milestoneIdCounter++}`,
+      title: m.title,
+      completed: m.completed || false,
+    }));
     const newGoal: Goal = {
       id: `g${goalIdCounter++}`,
       title,
@@ -378,7 +383,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       memberId,
       createdAt: new Date().toISOString().split("T")[0],
       targetDate,
-      milestones: milestones || [],
+      milestones: processedMilestones,
     };
     goals.push(newGoal);
     res.status(201).json(newGoal);

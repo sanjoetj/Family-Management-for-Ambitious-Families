@@ -162,9 +162,16 @@ export default function GoalDetailScreen({ route }: Props) {
 
       <Animated.View entering={FadeInDown.delay(300).springify()} style={styles.milestonesSection}>
         <View style={styles.milestonesHeader}>
-          <ThemedText type="h4" style={{ color: theme.text }}>
-            Milestones
-          </ThemedText>
+          <View style={styles.milestonesHeaderLeft}>
+            <ThemedText type="h4" style={{ color: theme.text }}>
+              Milestones
+            </ThemedText>
+            <View style={[styles.unitBadge, { backgroundColor: memberColor + "20" }]}>
+              <ThemedText type="small" style={{ color: memberColor, fontWeight: "600" }}>
+                {goal.unit}
+              </ThemedText>
+            </View>
+          </View>
           <View style={styles.milestonesHeaderRight}>
             <ThemedText type="small" style={{ color: theme.textSecondary }}>
               {completedMilestones} of {milestones.length} completed
@@ -323,6 +330,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+  },
+  milestonesHeaderLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+  },
+  unitBadge: {
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.sm,
   },
   milestonesHeaderRight: {
     flexDirection: "row",
