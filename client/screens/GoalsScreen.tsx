@@ -219,12 +219,12 @@ export default function GoalsScreen() {
             <View style={styles.goalList}>
               {financialGoals.map((goal, index) => (
                 <Animated.View key={goal.id} entering={FadeInDown.delay(150 + index * 50).springify()}>
-                  <Pressable
-                    onPress={() => handleGoalPress(goal)}
-                    onLongPress={() => handleGoalLongPress(goal)}
-                  >
-                    <GoalCard goal={goal} memberColor={memberColor} onPress={handleGoalPress} />
-                  </Pressable>
+                  <GoalCard 
+                    goal={goal} 
+                    memberColor={memberColor} 
+                    onPress={handleGoalPress}
+                    onLongPress={handleGoalLongPress}
+                  />
                 </Animated.View>
               ))}
             </View>
@@ -237,12 +237,12 @@ export default function GoalsScreen() {
             <View style={styles.goalList}>
               {healthGoals.map((goal, index) => (
                 <Animated.View key={goal.id} entering={FadeInDown.delay(250 + index * 50).springify()}>
-                  <Pressable
-                    onPress={() => handleGoalPress(goal)}
-                    onLongPress={() => handleGoalLongPress(goal)}
-                  >
-                    <GoalCard goal={goal} memberColor={memberColor} onPress={handleGoalPress} />
-                  </Pressable>
+                  <GoalCard 
+                    goal={goal} 
+                    memberColor={memberColor} 
+                    onPress={handleGoalPress}
+                    onLongPress={handleGoalLongPress}
+                  />
                 </Animated.View>
               ))}
             </View>

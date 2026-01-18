@@ -38,6 +38,7 @@ interface GoalCardProps {
   goal: Goal;
   memberColor: string;
   onPress: (goal: Goal) => void;
+  onLongPress?: (goal: Goal) => void;
 }
 
 const springConfig: WithSpringConfig = {
@@ -49,7 +50,7 @@ const springConfig: WithSpringConfig = {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export function GoalCard({ goal, memberColor, onPress }: GoalCardProps) {
+export function GoalCard({ goal, memberColor, onPress, onLongPress }: GoalCardProps) {
   const { theme } = useTheme();
   const scale = useSharedValue(1);
 
@@ -70,12 +71,20 @@ export function GoalCard({ goal, memberColor, onPress }: GoalCardProps) {
     onPress(goal);
   };
 
+  const handleLongPress = () => {
+    if (onLongPress) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      onLongPress(goal);
+    }
+  };
+
   const progressPercent = Math.min((goal.progress / goal.target) * 100, 100);
   const completedMilestones = goal.milestones.filter((m) => m.completed).length;
 
   return (
     <AnimatedPressable
       onPress={handlePress}
+      onLongPress={handleLongPress}
       onPressIn={handlePressIn}
       onPressOut={handlePressOut}
       style={[
