@@ -8,6 +8,7 @@ interface FamilyMember {
   age?: number;
   color: string;
   avatarUrl: string;
+  avatarUri?: string;
 }
 
 interface Milestone {
@@ -303,7 +304,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/family-members", (req, res) => {
-    const { name, role, age, color, avatarUrl } = req.body;
+    const { name, role, age, color, avatarUrl, avatarUri } = req.body;
     const newMember: FamilyMember = {
       id: `member${memberIdCounter++}`,
       name,
@@ -311,6 +312,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       age,
       color: color || "#7A6F9B",
       avatarUrl: avatarUrl || "avatar-default",
+      avatarUri,
     };
     familyMembers.push(newMember);
     memberSettings.set(newMember.id, { memberId: newMember.id, notificationsEnabled: true });
@@ -323,7 +325,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     if (memberIndex === -1) {
       return res.status(404).json({ error: "Member not found" });
     }
-    const { name, role, age, color, avatarUrl } = req.body;
+    const { name, role, age, color, avatarUrl, avatarUri } = req.body;
     familyMembers[memberIndex] = {
       ...familyMembers[memberIndex],
       ...(name !== undefined && { name }),
@@ -331,6 +333,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       ...(age !== undefined && { age }),
       ...(color !== undefined && { color }),
       ...(avatarUrl !== undefined && { avatarUrl }),
+      ...(avatarUri !== undefined && { avatarUri }),
     };
     res.json(familyMembers[memberIndex]);
   });
@@ -422,7 +425,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(404).json({ error: "Milestone not found" });
     }
     milestone.completed = completed;
-    res.json(milestone);
+    milestone.completedDate = completed ? new Date().toISOString() : undefined;
+    
+    // Update goal progress based on milestone completion
+    const completedCount = goal.milestones.filter((m) => m.completed).length;
+    const totalMilestones = goal.milestones.length;
+    if (totalMilestones > 0) {
+      goal.progress = Math.round((completedCount / totalMilestones) * goal.target);
+    }
+    
+    res.json({ milestone, goal });
   });
 
   app.post("/api/goals/:goalId/milestones", (req, res) => {

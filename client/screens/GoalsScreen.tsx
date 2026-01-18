@@ -59,6 +59,7 @@ export default function GoalsScreen() {
       unit: string;
       createdAt?: string;
       targetDate?: string;
+      milestones?: { title: string; completed: boolean }[];
     }) => {
       return apiRequest("POST", "/api/goals", { ...goal, memberId: currentMember?.id });
     },
@@ -123,6 +124,7 @@ export default function GoalsScreen() {
     progress?: number;
     createdAt?: string;
     targetDate?: string;
+    milestones?: { title: string; completed: boolean }[];
   }) => {
     if (goalData.id) {
       updateGoalMutation.mutate({
@@ -145,6 +147,7 @@ export default function GoalsScreen() {
         unit: goalData.unit,
         createdAt: goalData.createdAt,
         targetDate: goalData.targetDate,
+        milestones: goalData.milestones,
       });
     }
   };

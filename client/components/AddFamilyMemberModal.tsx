@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from "react";
-import { StyleSheet, View, Modal, Pressable, TextInput, ScrollView } from "react-native";
+import { StyleSheet, View, Modal, Pressable, TextInput, ScrollView, Platform } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import * as ImagePicker from "expo-image-picker";
+import { Image } from "expo-image";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
@@ -24,6 +26,7 @@ interface FamilyMemberData {
   role: string;
   age?: number;
   color: string;
+  avatarUri?: string;
 }
 
 interface Props {
@@ -47,6 +50,7 @@ export function AddFamilyMemberModal({
   const [role, setRole] = useState("Child");
   const [age, setAge] = useState("");
   const [color, setColor] = useState(COLORS[4].value);
+  const [avatarUri, setAvatarUri] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     if (initialData) {
@@ -54,13 +58,38 @@ export function AddFamilyMemberModal({
       setRole(initialData.role);
       setAge(initialData.age ? String(initialData.age) : "");
       setColor(initialData.color);
+      setAvatarUri(initialData.avatarUri);
     } else {
       setName("");
       setRole("Child");
       setAge("");
       setColor(COLORS[4].value);
+      setAvatarUri(undefined);
     }
   }, [initialData, visible]);
+
+  const handlePickImage = async () => {
+    if (Platform.OS === "web") {
+      return;
+    }
+    
+    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permissionResult.granted) {
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.8,
+    });
+
+    if (!result.canceled && result.assets[0]) {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      setAvatarUri(result.assets[0].uri);
+    }
+  };
 
   const handleSave = () => {
     if (!name.trim()) return;
@@ -71,6 +100,7 @@ export function AddFamilyMemberModal({
       role,
       age: age ? Number(age) : undefined,
       color,
+      avatarUri,
     });
     onClose();
   };
@@ -121,6 +151,37 @@ export function AddFamilyMemberModal({
           </View>
 
           <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+            <View style={styles.avatarSection}>
+              <Pressable
+                onPress={handlePickImage}
+                style={[
+                  styles.avatarPicker,
+                  { backgroundColor: color + "20", borderColor: color },
+                ]}
+                testID="avatar-picker"
+              >
+                {avatarUri ? (
+                  <Image
+                    source={{ uri: avatarUri }}
+                    style={styles.avatarImage}
+                    contentFit="cover"
+                  />
+                ) : (
+                  <View style={styles.avatarPlaceholder}>
+                    <Feather name="camera" size={28} color={color} />
+                    <ThemedText type="small" style={{ color: color, marginTop: Spacing.xs }}>
+                      Add Photo
+                    </ThemedText>
+                  </View>
+                )}
+              </Pressable>
+              {Platform.OS === "web" ? (
+                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", marginTop: Spacing.sm }}>
+                  Run in Expo Go to add photos
+                </ThemedText>
+              ) : null}
+            </View>
+
             <View style={styles.section}>
               <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs }}>
                 Name
@@ -250,6 +311,29 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.lg,
+  },
+  avatarSection: {
+    alignItems: "center",
+    marginBottom: Spacing.xl,
+  },
+  avatarPicker: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+    borderWidth: 2,
+    borderStyle: "dashed",
+    overflow: "hidden",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  avatarImage: {
+    width: 100,
+    height: 100,
+    borderRadius: 50,
+  },
+  avatarPlaceholder: {
+    alignItems: "center",
+    justifyContent: "center",
   },
   section: {
     marginBottom: Spacing.lg,

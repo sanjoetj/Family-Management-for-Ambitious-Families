@@ -4,12 +4,13 @@ import { FamilyColors } from "./theme";
 export type FamilyMemberId = "mom" | "dad" | "son" | "daughter";
 
 export interface FamilyMember {
-  id: FamilyMemberId;
+  id: FamilyMemberId | string;
   name: string;
   role: string;
   age?: number;
   color: string;
   avatar: ImageSourcePropType;
+  avatarUri?: string;
 }
 
 export const familyMembers: FamilyMember[] = [

@@ -56,7 +56,7 @@ export default function ProfileScreen() {
   });
 
   const createMemberMutation = useMutation({
-    mutationFn: async (member: { name: string; role: string; age?: number; color: string }) => {
+    mutationFn: async (member: { name: string; role: string; age?: number; color: string; avatarUri?: string }) => {
       return apiRequest("POST", "/api/family-members", member);
     },
     onSuccess: () => {
@@ -65,7 +65,7 @@ export default function ProfileScreen() {
   });
 
   const updateMemberMutation = useMutation({
-    mutationFn: async ({ id, ...member }: { id: string; name: string; role: string; age?: number; color: string }) => {
+    mutationFn: async ({ id, ...member }: { id: string; name: string; role: string; age?: number; color: string; avatarUri?: string }) => {
       return apiRequest("PUT", `/api/family-members/${id}`, member);
     },
     onSuccess: () => {
@@ -99,7 +99,7 @@ export default function ProfileScreen() {
     setMemberModalVisible(true);
   };
 
-  const handleSaveMember = (memberData: { id?: string; name: string; role: string; age?: number; color: string }) => {
+  const handleSaveMember = (memberData: { id?: string; name: string; role: string; age?: number; color: string; avatarUri?: string }) => {
     if (memberData.id) {
       updateMemberMutation.mutate({
         id: memberData.id,
@@ -107,6 +107,7 @@ export default function ProfileScreen() {
         role: memberData.role,
         age: memberData.age,
         color: memberData.color,
+        avatarUri: memberData.avatarUri,
       });
     } else {
       createMemberMutation.mutate({
@@ -114,6 +115,7 @@ export default function ProfileScreen() {
         role: memberData.role,
         age: memberData.age,
         color: memberData.color,
+        avatarUri: memberData.avatarUri,
       });
     }
   };
@@ -179,7 +181,7 @@ export default function ProfileScreen() {
               ]}
             >
               <Image
-                source={currentMember.avatar}
+                source={currentMember.avatarUri ? { uri: currentMember.avatarUri } : currentMember.avatar}
                 style={styles.avatar}
                 contentFit="cover"
               />
@@ -224,7 +226,7 @@ export default function ProfileScreen() {
                 testID={`switch-member-${member.id}`}
               >
                 <Image
-                  source={member.avatar}
+                  source={member.avatarUri ? { uri: member.avatarUri } : member.avatar}
                   style={styles.miniAvatar}
                   contentFit="cover"
                 />
@@ -318,6 +320,7 @@ export default function ProfileScreen() {
           role: editingMember.role,
           age: editingMember.age,
           color: editingMember.color,
+          avatarUri: editingMember.avatarUri,
         } : undefined}
       />
     </>

@@ -15,6 +15,11 @@ const CATEGORIES = [
 
 const UNITS = ["$", "%", "days", "miles", "books", "levels", "items"];
 
+interface MilestoneInput {
+  id: string;
+  title: string;
+}
+
 interface GoalData {
   id?: string;
   title: string;
@@ -25,6 +30,7 @@ interface GoalData {
   progress?: number;
   createdAt?: string;
   targetDate?: string;
+  milestones?: { title: string; completed: boolean }[];
 }
 
 interface Props {
@@ -54,6 +60,8 @@ export function AddGoalModal({
   const [progress, setProgress] = useState("");
   const [startDate, setStartDate] = useState("");
   const [targetDateInput, setTargetDateInput] = useState("");
+  const [milestones, setMilestones] = useState<MilestoneInput[]>([]);
+  const [newMilestoneTitle, setNewMilestoneTitle] = useState("");
 
   useEffect(() => {
     if (initialData) {
@@ -65,6 +73,7 @@ export function AddGoalModal({
       setProgress(initialData.progress !== undefined ? String(initialData.progress) : "0");
       setStartDate(initialData.createdAt ? formatDateForInput(initialData.createdAt) : getTodayString());
       setTargetDateInput(initialData.targetDate ? formatDateForInput(initialData.targetDate) : "");
+      setMilestones([]);
     } else {
       setTitle("");
       setDescription("");
@@ -74,8 +83,22 @@ export function AddGoalModal({
       setProgress("0");
       setStartDate(getTodayString());
       setTargetDateInput("");
+      setMilestones([]);
     }
+    setNewMilestoneTitle("");
   }, [initialData, visible]);
+
+  const handleAddMilestone = () => {
+    if (!newMilestoneTitle.trim()) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setMilestones([...milestones, { id: `temp-${Date.now()}`, title: newMilestoneTitle.trim() }]);
+    setNewMilestoneTitle("");
+  };
+
+  const handleRemoveMilestone = (id: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setMilestones(milestones.filter((m) => m.id !== id));
+  };
 
   function getTodayString(): string {
     const today = new Date();
@@ -114,6 +137,7 @@ export function AddGoalModal({
       progress: initialData ? Number(progress) : 0,
       createdAt: parseInputDate(startDate) || new Date().toISOString(),
       targetDate: parseInputDate(targetDateInput),
+      milestones: milestones.map((m) => ({ title: m.title, completed: false })),
     });
     onClose();
   };
@@ -336,6 +360,64 @@ export function AddGoalModal({
               </View>
             ) : null}
 
+            {!initialData ? (
+              <View style={styles.section}>
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs }}>
+                  Milestones (optional)
+                </ThemedText>
+                <View style={styles.milestoneInputRow}>
+                  <TextInput
+                    value={newMilestoneTitle}
+                    onChangeText={setNewMilestoneTitle}
+                    placeholder="Add a milestone..."
+                    placeholderTextColor={theme.textSecondary}
+                    style={[
+                      styles.input,
+                      styles.milestoneInput,
+                      { backgroundColor: theme.backgroundDefault, borderColor: theme.border, color: theme.text },
+                    ]}
+                    testID="new-milestone-input"
+                    onSubmitEditing={handleAddMilestone}
+                  />
+                  <Pressable
+                    onPress={handleAddMilestone}
+                    disabled={!newMilestoneTitle.trim()}
+                    style={[
+                      styles.addMilestoneButton,
+                      { backgroundColor: newMilestoneTitle.trim() ? memberColor : theme.border },
+                    ]}
+                  >
+                    <Feather name="plus" size={18} color="#FFFFFF" />
+                  </Pressable>
+                </View>
+                {milestones.length > 0 ? (
+                  <View style={styles.milestoneList}>
+                    {milestones.map((milestone, index) => (
+                      <View
+                        key={milestone.id}
+                        style={[
+                          styles.milestoneItem,
+                          { backgroundColor: theme.backgroundDefault, borderColor: theme.border },
+                        ]}
+                      >
+                        <View style={styles.milestoneNumber}>
+                          <ThemedText type="small" style={{ color: memberColor, fontWeight: "600" }}>
+                            {index + 1}
+                          </ThemedText>
+                        </View>
+                        <ThemedText type="body" style={{ color: theme.text, flex: 1 }}>
+                          {milestone.title}
+                        </ThemedText>
+                        <Pressable onPress={() => handleRemoveMilestone(milestone.id)}>
+                          <Feather name="x" size={18} color={theme.textSecondary} />
+                        </Pressable>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+              </View>
+            ) : null}
+
             {initialData?.id && onDelete ? (
               <Pressable
                 onPress={handleDelete}
@@ -422,6 +504,39 @@ const styles = StyleSheet.create({
     padding: Spacing.lg,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
+  },
+  milestoneInputRow: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  milestoneInput: {
+    flex: 1,
+  },
+  addMilestoneButton: {
+    width: 44,
+    height: 44,
+    borderRadius: BorderRadius.sm,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  milestoneList: {
+    marginTop: Spacing.md,
+    gap: Spacing.sm,
+  },
+  milestoneItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    gap: Spacing.sm,
+  },
+  milestoneNumber: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
     marginTop: Spacing.lg,
   },
 });
