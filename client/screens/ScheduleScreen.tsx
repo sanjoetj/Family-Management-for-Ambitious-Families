@@ -20,6 +20,11 @@ import { apiRequest } from "@/lib/query-client";
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const FULL_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
+function getTodayDayIndex(): number {
+  const day = new Date().getDay();
+  return day === 0 ? 6 : day - 1;
+}
+
 export default function ScheduleScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -27,7 +32,7 @@ export default function ScheduleScreen() {
   const { theme } = useTheme();
   const { currentMember } = useFamily();
   const queryClient = useQueryClient();
-  const [selectedDay, setSelectedDay] = useState(0);
+  const [selectedDay, setSelectedDay] = useState(getTodayDayIndex);
   const [refreshing, setRefreshing] = useState(false);
   const [modalVisible, setModalVisible] = useState(false);
   const [editingEvent, setEditingEvent] = useState<ScheduleEventData | undefined>(undefined);
@@ -192,17 +197,15 @@ export default function ScheduleScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.dayHeader}>
-          <Animated.View entering={FadeIn.duration(200)}>
-            <ThemedText type="h3" style={{ color: theme.text }}>
-              {FULL_DAYS[selectedDay]}
-            </ThemedText>
-          </Animated.View>
           <Pressable
             onPress={handleAddEvent}
             style={[styles.addButton, { backgroundColor: memberColor }]}
             testID="add-event-button"
           >
-            <Feather name="plus" size={20} color="#FFFFFF" />
+            <Feather name="plus" size={18} color="#FFFFFF" />
+            <ThemedText type="small" style={{ color: "#FFFFFF", fontWeight: "600" }}>
+              Add Event
+            </ThemedText>
           </Pressable>
         </View>
 
@@ -273,16 +276,18 @@ const styles = StyleSheet.create({
   },
   dayHeader: {
     flexDirection: "row",
-    justifyContent: "space-between",
+    justifyContent: "flex-end",
     alignItems: "center",
     marginBottom: Spacing.lg,
   },
   addButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    gap: Spacing.xs,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.full,
   },
   eventsList: {
     gap: Spacing.md,

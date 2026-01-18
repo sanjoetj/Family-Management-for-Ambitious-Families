@@ -1,5 +1,5 @@
 import React, { useState, useCallback } from "react";
-import { StyleSheet, View, FlatList, RefreshControl } from "react-native";
+import { StyleSheet, View, FlatList, RefreshControl, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -173,7 +173,8 @@ export default function DashboardScreen() {
                         {event.startTime} - {event.endTime}
                       </ThemedText>
                     </View>
-                    <View
+                    <Pressable
+                      onPress={() => handleToggleTask(event.id)}
                       style={[
                         styles.checkbox,
                         {
@@ -181,10 +182,10 @@ export default function DashboardScreen() {
                           backgroundColor: isCompleted ? memberColor : "transparent",
                         },
                       ]}
-                      onTouchEnd={() => handleToggleTask(event.id)}
+                      testID={`task-checkbox-${event.id}`}
                     >
                       {isCompleted ? <Feather name="check" size={14} color="#FFFFFF" /> : null}
-                    </View>
+                    </Pressable>
                   </View>
                 </View>
               </Animated.View>

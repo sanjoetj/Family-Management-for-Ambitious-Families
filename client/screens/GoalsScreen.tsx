@@ -57,6 +57,8 @@ export default function GoalsScreen() {
       category: "financial" | "health";
       target: number;
       unit: string;
+      createdAt?: string;
+      targetDate?: string;
     }) => {
       return apiRequest("POST", "/api/goals", { ...goal, memberId: currentMember?.id });
     },
@@ -119,6 +121,8 @@ export default function GoalsScreen() {
     target: number;
     unit: string;
     progress?: number;
+    createdAt?: string;
+    targetDate?: string;
   }) => {
     if (goalData.id) {
       updateGoalMutation.mutate({
@@ -129,6 +133,8 @@ export default function GoalsScreen() {
         target: goalData.target,
         unit: goalData.unit,
         progress: goalData.progress,
+        createdAt: goalData.createdAt,
+        targetDate: goalData.targetDate,
       });
     } else {
       createGoalMutation.mutate({
@@ -137,6 +143,8 @@ export default function GoalsScreen() {
         category: goalData.category,
         target: goalData.target,
         unit: goalData.unit,
+        createdAt: goalData.createdAt,
+        targetDate: goalData.targetDate,
       });
     }
   };

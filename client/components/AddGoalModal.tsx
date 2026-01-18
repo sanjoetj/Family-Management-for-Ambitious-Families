@@ -23,6 +23,8 @@ interface GoalData {
   target: number;
   unit: string;
   progress?: number;
+  createdAt?: string;
+  targetDate?: string;
 }
 
 interface Props {
@@ -50,6 +52,8 @@ export function AddGoalModal({
   const [target, setTarget] = useState("");
   const [unit, setUnit] = useState("$");
   const [progress, setProgress] = useState("");
+  const [startDate, setStartDate] = useState("");
+  const [targetDateInput, setTargetDateInput] = useState("");
 
   useEffect(() => {
     if (initialData) {
@@ -59,6 +63,8 @@ export function AddGoalModal({
       setTarget(String(initialData.target));
       setUnit(initialData.unit);
       setProgress(initialData.progress !== undefined ? String(initialData.progress) : "0");
+      setStartDate(initialData.createdAt ? formatDateForInput(initialData.createdAt) : getTodayString());
+      setTargetDateInput(initialData.targetDate ? formatDateForInput(initialData.targetDate) : "");
     } else {
       setTitle("");
       setDescription("");
@@ -66,8 +72,34 @@ export function AddGoalModal({
       setTarget("");
       setUnit("$");
       setProgress("0");
+      setStartDate(getTodayString());
+      setTargetDateInput("");
     }
   }, [initialData, visible]);
+
+  function getTodayString(): string {
+    const today = new Date();
+    return `${today.getMonth() + 1}/${today.getDate()}/${today.getFullYear()}`;
+  }
+
+  function formatDateForInput(dateStr: string): string {
+    try {
+      const date = new Date(dateStr);
+      return `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`;
+    } catch {
+      return dateStr;
+    }
+  }
+
+  function parseInputDate(input: string): string | undefined {
+    if (!input.trim()) return undefined;
+    const parts = input.split("/");
+    if (parts.length === 3) {
+      const [month, day, year] = parts;
+      return new Date(Number(year), Number(month) - 1, Number(day)).toISOString();
+    }
+    return undefined;
+  }
 
   const handleSave = () => {
     if (!title.trim() || !target) return;
@@ -80,6 +112,8 @@ export function AddGoalModal({
       target: Number(target),
       unit,
       progress: initialData ? Number(progress) : 0,
+      createdAt: parseInputDate(startDate) || new Date().toISOString(),
+      targetDate: parseInputDate(targetDateInput),
     });
     onClose();
   };
@@ -244,6 +278,41 @@ export function AddGoalModal({
                     ))}
                   </View>
                 </ScrollView>
+              </View>
+            </View>
+
+            <View style={styles.row}>
+              <View style={[styles.section, { flex: 1 }]}>
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs }}>
+                  Start Date (MM/DD/YYYY)
+                </ThemedText>
+                <TextInput
+                  value={startDate}
+                  onChangeText={setStartDate}
+                  placeholder="1/18/2026"
+                  placeholderTextColor={theme.textSecondary}
+                  style={[
+                    styles.input,
+                    { backgroundColor: theme.backgroundDefault, borderColor: theme.border, color: theme.text },
+                  ]}
+                  testID="goal-start-date-input"
+                />
+              </View>
+              <View style={[styles.section, { flex: 1 }]}>
+                <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs }}>
+                  Target Date (MM/DD/YYYY)
+                </ThemedText>
+                <TextInput
+                  value={targetDateInput}
+                  onChangeText={setTargetDateInput}
+                  placeholder="6/18/2026"
+                  placeholderTextColor={theme.textSecondary}
+                  style={[
+                    styles.input,
+                    { backgroundColor: theme.backgroundDefault, borderColor: theme.border, color: theme.text },
+                  ]}
+                  testID="goal-target-date-input"
+                />
               </View>
             </View>
 
