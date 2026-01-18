@@ -25,6 +25,19 @@ function getTodayDayIndex(): number {
   return day === 0 ? 6 : day - 1;
 }
 
+function getDateForDayIndex(dayIndex: number): string {
+  const today = new Date();
+  const currentDayIndex = getTodayDayIndex();
+  const diff = dayIndex - currentDayIndex;
+  const targetDate = new Date(today);
+  targetDate.setDate(today.getDate() + diff);
+  return targetDate.toLocaleDateString("en-US", { 
+    weekday: "long", 
+    month: "long", 
+    day: "numeric" 
+  });
+}
+
 export default function ScheduleScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -197,6 +210,9 @@ export default function ScheduleScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.dayHeader}>
+          <ThemedText type="h3" style={{ color: theme.text, flex: 1 }}>
+            {getDateForDayIndex(selectedDay)}
+          </ThemedText>
           <Pressable
             onPress={handleAddEvent}
             style={[styles.addButton, { backgroundColor: memberColor }]}
