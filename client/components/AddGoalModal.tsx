@@ -5,6 +5,7 @@ import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
+import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 
@@ -187,7 +188,12 @@ export function AddGoalModal({
             </Pressable>
           </View>
 
-          <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
+          <KeyboardAwareScrollViewCompat 
+            style={styles.content} 
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.contentContainer}
+            bottomOffset={20}
+          >
             <View style={styles.section}>
               <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs }}>
                 Goal Title
@@ -429,7 +435,7 @@ export function AddGoalModal({
                 </ThemedText>
               </Pressable>
             ) : null}
-          </ScrollView>
+          </KeyboardAwareScrollViewCompat>
         </View>
       </View>
     </Modal>
@@ -458,6 +464,9 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: Spacing.lg,
+  },
+  contentContainer: {
+    paddingBottom: Spacing.xl,
   },
   section: {
     marginBottom: Spacing.lg,
