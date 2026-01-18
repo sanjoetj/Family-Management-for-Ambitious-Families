@@ -8,9 +8,9 @@ import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { useQuery } from "@tanstack/react-query";
 import * as Haptics from "expo-haptics";
+import { Feather } from "@expo/vector-icons";
 
 import { ThemedText } from "@/components/ThemedText";
-import { TaskCard, Task } from "@/components/TaskCard";
 import { GoalCard, Goal } from "@/components/GoalCard";
 import { SectionHeader } from "@/components/SectionHeader";
 import { EmptyState } from "@/components/EmptyState";
@@ -19,33 +19,22 @@ import { useTheme } from "@/hooks/useTheme";
 import { useFamily } from "@/context/FamilyContext";
 import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
-import { getApiUrl } from "@/lib/query-client";
+import { ScheduleEventData } from "@/components/ScheduleEvent";
 
-const getInitialTasks = (memberId: string): Task[] => {
-  const tasksByMember: Record<string, Task[]> = {
-    mom: [
-      { id: "1", title: "Morning yoga session", time: "6:30 AM", category: "health", completed: false, memberId: "mom" },
-      { id: "2", title: "Review family budget", time: "10:00 AM", category: "financial", completed: false, memberId: "mom" },
-      { id: "3", title: "Prepare healthy lunch", time: "12:00 PM", category: "health", completed: false, memberId: "mom" },
-    ],
-    dad: [
-      { id: "4", title: "Check investment portfolio", time: "8:00 AM", category: "financial", completed: false, memberId: "dad" },
-      { id: "5", title: "Evening run", time: "6:00 PM", category: "health", completed: false, memberId: "dad" },
-      { id: "6", title: "Family game night prep", time: "7:30 PM", category: "family", completed: false, memberId: "dad" },
-    ],
-    son: [
-      { id: "7", title: "Complete math homework", time: "4:00 PM", category: "personal", completed: false, memberId: "son" },
-      { id: "8", title: "Basketball practice", time: "5:30 PM", category: "health", completed: false, memberId: "son" },
-      { id: "9", title: "Save allowance", category: "financial", completed: false, memberId: "son" },
-    ],
-    daughter: [
-      { id: "10", title: "Piano practice", time: "3:30 PM", category: "personal", completed: false, memberId: "daughter" },
-      { id: "11", title: "Swimming class", time: "5:00 PM", category: "health", completed: false, memberId: "daughter" },
-      { id: "12", title: "Read 20 pages", time: "8:00 PM", category: "personal", completed: false, memberId: "daughter" },
-    ],
-  };
-  return tasksByMember[memberId] || [];
-};
+function formatCurrentDate(): string {
+  const now = new Date();
+  return now.toLocaleDateString("en-US", { 
+    weekday: "long", 
+    month: "long", 
+    day: "numeric",
+    year: "numeric"
+  });
+}
+
+function getTodayDayIndex(): number {
+  const day = new Date().getDay();
+  return day === 0 ? 6 : day - 1;
+}
 
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
@@ -55,9 +44,7 @@ export default function DashboardScreen() {
   const { currentMember } = useFamily();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [refreshing, setRefreshing] = useState(false);
-  const [tasks, setTasks] = useState<Task[]>(() =>
-    currentMember ? getInitialTasks(currentMember.id) : []
-  );
+  const [completedTasks, setCompletedTasks] = useState<Set<string>>(new Set());
 
   const memberColor = currentMember?.color || "#7A6F9B";
 
@@ -66,19 +53,31 @@ export default function DashboardScreen() {
     enabled: !!currentMember,
   });
 
+  const { data: allEvents = [], refetch: refetchSchedule } = useQuery<ScheduleEventData[]>({
+    queryKey: ["/api/schedule", currentMember?.id],
+    enabled: !!currentMember,
+  });
+
+  const todayIndex = getTodayDayIndex();
+  const todayEvents = allEvents.filter((e) => e.day === todayIndex);
+
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    if (currentMember) {
-      setTasks(getInitialTasks(currentMember.id));
-      await refetchGoals();
-    }
+    await Promise.all([refetchGoals(), refetchSchedule()]);
     setRefreshing(false);
-  }, [currentMember, refetchGoals]);
+  }, [refetchGoals, refetchSchedule]);
 
   const handleToggleTask = (taskId: string) => {
-    setTasks((prev) =>
-      prev.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t))
-    );
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setCompletedTasks((prev) => {
+      const next = new Set(prev);
+      if (next.has(taskId)) {
+        next.delete(taskId);
+      } else {
+        next.add(taskId);
+      }
+      return next;
+    });
   };
 
   const handleGoalPress = (goal: Goal) => {
@@ -86,12 +85,19 @@ export default function DashboardScreen() {
     navigation.navigate("GoalDetail", { goalId: goal.id });
   };
 
-  const completedTasks = tasks.filter((t) => t.completed).length;
-  const totalTasks = tasks.length;
-  const progressPercent = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+  const completedCount = completedTasks.size;
+  const totalTasks = todayEvents.length;
+  const progressPercent = totalTasks > 0 ? (completedCount / totalTasks) * 100 : 0;
 
   const renderHeader = () => (
     <View style={styles.headerSection}>
+      <View style={styles.dateRow}>
+        <Feather name="calendar" size={18} color={memberColor} />
+        <ThemedText type="body" style={{ color: memberColor, fontWeight: "600" }}>
+          {formatCurrentDate()}
+        </ThemedText>
+      </View>
+      
       <Animated.View entering={FadeInDown.delay(100).springify()} style={styles.progressCard}>
         <View style={[styles.progressCardInner, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
           <View style={styles.progressInfo}>
@@ -99,7 +105,7 @@ export default function DashboardScreen() {
               Today's Progress
             </ThemedText>
             <ThemedText type="body" style={{ color: theme.textSecondary }}>
-              {completedTasks} of {totalTasks} tasks completed
+              {completedCount} of {totalTasks} activities completed
             </ThemedText>
             <View style={[styles.encouragement, { backgroundColor: memberColor + "15" }]}>
               <ThemedText type="small" style={{ color: memberColor, fontWeight: "500" }}>
@@ -107,7 +113,9 @@ export default function DashboardScreen() {
                   ? "Amazing work today!"
                   : progressPercent >= 50
                     ? "Keep it up!"
-                    : "Let's get started!"}
+                    : totalTasks === 0
+                      ? "No activities today"
+                      : "Let's get started!"}
               </ThemedText>
             </View>
           </View>
@@ -119,20 +127,75 @@ export default function DashboardScreen() {
 
   const renderTasks = () => (
     <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.section}>
-      <SectionHeader title="Today's Focus" />
-      {tasks.length > 0 ? (
+      <SectionHeader title="Today's Schedule" />
+      {todayEvents.length > 0 ? (
         <View style={styles.taskList}>
-          {tasks.slice(0, 3).map((task, index) => (
-            <Animated.View key={task.id} entering={FadeInDown.delay(250 + index * 50).springify()}>
-              <TaskCard task={task} memberColor={memberColor} onToggle={handleToggleTask} />
-            </Animated.View>
-          ))}
+          {todayEvents.slice(0, 5).map((event, index) => {
+            const isCompleted = completedTasks.has(event.id);
+            return (
+              <Animated.View key={event.id} entering={FadeInDown.delay(250 + index * 50).springify()}>
+                <View
+                  style={[
+                    styles.taskCard,
+                    { backgroundColor: theme.backgroundDefault, borderColor: theme.border },
+                  ]}
+                >
+                  <View style={styles.taskHeader}>
+                    <View style={[styles.taskIcon, { backgroundColor: memberColor + "15" }]}>
+                      <Feather
+                        name={
+                          event.category === "health"
+                            ? "heart"
+                            : event.category === "work"
+                              ? "briefcase"
+                              : event.category === "school"
+                                ? "book"
+                                : event.category === "financial"
+                                  ? "dollar-sign"
+                                  : "clock"
+                        }
+                        size={16}
+                        color={memberColor}
+                      />
+                    </View>
+                    <View style={styles.taskContent}>
+                      <ThemedText
+                        type="body"
+                        style={{
+                          color: theme.text,
+                          textDecorationLine: isCompleted ? "line-through" : "none",
+                          opacity: isCompleted ? 0.6 : 1,
+                        }}
+                      >
+                        {event.title}
+                      </ThemedText>
+                      <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                        {event.startTime} - {event.endTime}
+                      </ThemedText>
+                    </View>
+                    <View
+                      style={[
+                        styles.checkbox,
+                        {
+                          borderColor: isCompleted ? memberColor : theme.border,
+                          backgroundColor: isCompleted ? memberColor : "transparent",
+                        },
+                      ]}
+                      onTouchEnd={() => handleToggleTask(event.id)}
+                    >
+                      {isCompleted ? <Feather name="check" size={14} color="#FFFFFF" /> : null}
+                    </View>
+                  </View>
+                </View>
+              </Animated.View>
+            );
+          })}
         </View>
       ) : (
         <EmptyState
           image={require("../../assets/images/empty-tasks.png")}
-          title="All caught up!"
-          message="No tasks scheduled today."
+          title="Free day!"
+          message="No activities scheduled for today."
         />
       )}
     </Animated.View>
@@ -190,6 +253,12 @@ const styles = StyleSheet.create({
   },
   headerSection: {
     marginBottom: Spacing.xl,
+    gap: Spacing.md,
+  },
+  dateRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
   },
   progressCard: {
     marginBottom: Spacing.sm,
@@ -220,6 +289,35 @@ const styles = StyleSheet.create({
   },
   taskList: {
     gap: Spacing.sm,
+  },
+  taskCard: {
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+  },
+  taskHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  taskIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  taskContent: {
+    flex: 1,
+    gap: 2,
+  },
+  checkbox: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    borderWidth: 2,
+    alignItems: "center",
+    justifyContent: "center",
   },
   goalList: {
     gap: Spacing.md,

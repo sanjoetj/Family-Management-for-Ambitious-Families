@@ -12,14 +12,17 @@ import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
 
+export type EventCategory = "health" | "financial" | "personal" | "family" | "school" | "work";
+
 export interface ScheduleEventData {
   id: string;
   title: string;
   startTime: string;
   endTime: string;
-  category: "health" | "financial" | "personal" | "family" | "school" | "work";
+  category: string;
   memberId: string;
   day: number;
+  date?: string;
 }
 
 interface ScheduleEventProps {
@@ -37,7 +40,7 @@ const springConfig: WithSpringConfig = {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-const getCategoryIcon = (category: ScheduleEventData["category"]): keyof typeof Feather.glyphMap => {
+const getCategoryIcon = (category: string): keyof typeof Feather.glyphMap => {
   switch (category) {
     case "health":
       return "heart";

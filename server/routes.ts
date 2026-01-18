@@ -1,10 +1,20 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 
+interface FamilyMember {
+  id: string;
+  name: string;
+  role: string;
+  age?: number;
+  color: string;
+  avatarUrl: string;
+}
+
 interface Milestone {
   id: string;
   title: string;
   completed: boolean;
+  completedDate?: string;
 }
 
 interface Goal {
@@ -17,6 +27,8 @@ interface Goal {
   unit: string;
   memberId: string;
   milestones: Milestone[];
+  createdAt: string;
+  targetDate?: string;
 }
 
 interface ScheduleEvent {
@@ -27,12 +39,22 @@ interface ScheduleEvent {
   category: string;
   memberId: string;
   day: number;
+  date?: string;
 }
 
 interface Settings {
   memberId: string;
   notificationsEnabled: boolean;
 }
+
+const familyMembers: FamilyMember[] = [
+  { id: "mom", name: "Mom", role: "Parent", color: "#D97757", avatarUrl: "avatar-mom" },
+  { id: "dad", name: "Dad", role: "Parent", color: "#5B8A72", avatarUrl: "avatar-dad" },
+  { id: "son", name: "Alex", role: "Son", age: 13, color: "#6B9BD1", avatarUrl: "avatar-son" },
+  { id: "daughter", name: "Emma", role: "Daughter", age: 11, color: "#C77EB5", avatarUrl: "avatar-daughter" },
+];
+
+let memberIdCounter = 5;
 
 const goals: Goal[] = [
   {
@@ -44,9 +66,11 @@ const goals: Goal[] = [
     target: 10000,
     unit: "$",
     memberId: "mom",
+    createdAt: "2025-07-18",
+    targetDate: "2026-07-18",
     milestones: [
-      { id: "m1", title: "Save first $1,000", completed: true },
-      { id: "m2", title: "Reach $2,500", completed: true },
+      { id: "m1", title: "Save first $1,000", completed: true, completedDate: "2025-08-15" },
+      { id: "m2", title: "Reach $2,500", completed: true, completedDate: "2025-10-20" },
       { id: "m3", title: "Reach $5,000", completed: false },
       { id: "m4", title: "Complete goal", completed: false },
     ],
@@ -60,8 +84,9 @@ const goals: Goal[] = [
     target: 5,
     unit: "days",
     memberId: "mom",
+    createdAt: "2025-12-01",
     milestones: [
-      { id: "m5", title: "Complete 1 week streak", completed: true },
+      { id: "m5", title: "Complete 1 week streak", completed: true, completedDate: "2025-12-08" },
       { id: "m6", title: "Complete 4 week streak", completed: false },
     ],
   },
@@ -74,9 +99,11 @@ const goals: Goal[] = [
     target: 50000,
     unit: "$",
     memberId: "mom",
+    createdAt: "2024-01-15",
+    targetDate: "2030-09-01",
     milestones: [
-      { id: "m7", title: "Open 529 account", completed: true },
-      { id: "m8", title: "Reach $10,000", completed: true },
+      { id: "m7", title: "Open 529 account", completed: true, completedDate: "2024-01-20" },
+      { id: "m8", title: "Reach $10,000", completed: true, completedDate: "2025-06-15" },
       { id: "m9", title: "Reach $25,000", completed: false },
     ],
   },
@@ -89,8 +116,10 @@ const goals: Goal[] = [
     target: 22500,
     unit: "$",
     memberId: "dad",
+    createdAt: "2026-01-01",
+    targetDate: "2026-12-31",
     milestones: [
-      { id: "m10", title: "Increase contribution to 15%", completed: true },
+      { id: "m10", title: "Increase contribution to 15%", completed: true, completedDate: "2026-01-05" },
       { id: "m11", title: "Reach 50% of goal", completed: false },
       { id: "m12", title: "Max out contribution", completed: false },
     ],
@@ -104,8 +133,9 @@ const goals: Goal[] = [
     target: 100,
     unit: "miles",
     memberId: "dad",
+    createdAt: "2026-01-01",
     milestones: [
-      { id: "m13", title: "Complete first 25 miles", completed: true },
+      { id: "m13", title: "Complete first 25 miles", completed: true, completedDate: "2026-01-12" },
       { id: "m14", title: "Reach 50 miles", completed: false },
       { id: "m15", title: "Complete 100 miles", completed: false },
     ],
@@ -119,9 +149,11 @@ const goals: Goal[] = [
     target: 160,
     unit: "mg/dL",
     memberId: "dad",
+    createdAt: "2025-11-01",
+    targetDate: "2026-05-01",
     milestones: [
-      { id: "m16", title: "Schedule doctor visit", completed: true },
-      { id: "m17", title: "Start Mediterranean diet", completed: true },
+      { id: "m16", title: "Schedule doctor visit", completed: true, completedDate: "2025-11-10" },
+      { id: "m17", title: "Start Mediterranean diet", completed: true, completedDate: "2025-11-15" },
     ],
   },
   {
@@ -133,8 +165,10 @@ const goals: Goal[] = [
     target: 300,
     unit: "$",
     memberId: "son",
+    createdAt: "2025-10-01",
+    targetDate: "2026-04-01",
     milestones: [
-      { id: "m18", title: "Save first $50", completed: true },
+      { id: "m18", title: "Save first $50", completed: true, completedDate: "2025-11-01" },
       { id: "m19", title: "Reach halfway", completed: false },
       { id: "m20", title: "Buy the bike!", completed: false },
     ],
@@ -148,9 +182,11 @@ const goals: Goal[] = [
     target: 100,
     unit: "%",
     memberId: "son",
+    createdAt: "2025-09-01",
+    targetDate: "2026-03-01",
     milestones: [
-      { id: "m21", title: "Practice free throws daily", completed: true },
-      { id: "m22", title: "Improve dribbling", completed: true },
+      { id: "m21", title: "Practice free throws daily", completed: true, completedDate: "2025-10-01" },
+      { id: "m22", title: "Improve dribbling", completed: true, completedDate: "2025-12-15" },
       { id: "m23", title: "Increase endurance", completed: false },
     ],
   },
@@ -163,9 +199,11 @@ const goals: Goal[] = [
     target: 80,
     unit: "$",
     memberId: "daughter",
+    createdAt: "2025-11-01",
+    targetDate: "2026-02-01",
     milestones: [
-      { id: "m24", title: "Start saving allowance", completed: true },
-      { id: "m25", title: "Reach halfway", completed: true },
+      { id: "m24", title: "Start saving allowance", completed: true, completedDate: "2025-11-15" },
+      { id: "m25", title: "Reach halfway", completed: true, completedDate: "2025-12-20" },
     ],
   },
   {
@@ -177,10 +215,12 @@ const goals: Goal[] = [
     target: 5,
     unit: "levels",
     memberId: "daughter",
+    createdAt: "2025-06-01",
+    targetDate: "2026-08-01",
     milestones: [
-      { id: "m26", title: "Complete level 1", completed: true },
-      { id: "m27", title: "Complete level 2", completed: true },
-      { id: "m28", title: "Complete level 3", completed: true },
+      { id: "m26", title: "Complete level 1", completed: true, completedDate: "2025-06-30" },
+      { id: "m27", title: "Complete level 2", completed: true, completedDate: "2025-08-15" },
+      { id: "m28", title: "Complete level 3", completed: true, completedDate: "2025-11-10" },
       { id: "m29", title: "Complete level 4", completed: false },
       { id: "m30", title: "Complete level 5", completed: false },
     ],
@@ -194,8 +234,10 @@ const goals: Goal[] = [
     target: 20,
     unit: "books",
     memberId: "daughter",
+    createdAt: "2025-06-01",
+    targetDate: "2026-08-31",
     milestones: [
-      { id: "m31", title: "Read first 5 books", completed: true },
+      { id: "m31", title: "Read first 5 books", completed: true, completedDate: "2025-07-15" },
       { id: "m32", title: "Reach halfway", completed: false },
     ],
   },
@@ -246,6 +288,65 @@ let eventIdCounter = 31;
 let milestoneIdCounter = 33;
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  // Family Member routes
+  app.get("/api/family-members", (_req, res) => {
+    res.json(familyMembers);
+  });
+
+  app.get("/api/family-members/:memberId", (req, res) => {
+    const { memberId } = req.params;
+    const member = familyMembers.find((m) => m.id === memberId);
+    if (!member) {
+      return res.status(404).json({ error: "Member not found" });
+    }
+    res.json(member);
+  });
+
+  app.post("/api/family-members", (req, res) => {
+    const { name, role, age, color, avatarUrl } = req.body;
+    const newMember: FamilyMember = {
+      id: `member${memberIdCounter++}`,
+      name,
+      role,
+      age,
+      color: color || "#7A6F9B",
+      avatarUrl: avatarUrl || "avatar-default",
+    };
+    familyMembers.push(newMember);
+    memberSettings.set(newMember.id, { memberId: newMember.id, notificationsEnabled: true });
+    res.status(201).json(newMember);
+  });
+
+  app.put("/api/family-members/:memberId", (req, res) => {
+    const { memberId } = req.params;
+    const memberIndex = familyMembers.findIndex((m) => m.id === memberId);
+    if (memberIndex === -1) {
+      return res.status(404).json({ error: "Member not found" });
+    }
+    const { name, role, age, color, avatarUrl } = req.body;
+    familyMembers[memberIndex] = {
+      ...familyMembers[memberIndex],
+      ...(name !== undefined && { name }),
+      ...(role !== undefined && { role }),
+      ...(age !== undefined && { age }),
+      ...(color !== undefined && { color }),
+      ...(avatarUrl !== undefined && { avatarUrl }),
+    };
+    res.json(familyMembers[memberIndex]);
+  });
+
+  app.delete("/api/family-members/:memberId", (req, res) => {
+    const { memberId } = req.params;
+    const memberIndex = familyMembers.findIndex((m) => m.id === memberId);
+    if (memberIndex === -1) {
+      return res.status(404).json({ error: "Member not found" });
+    }
+    familyMembers.splice(memberIndex, 1);
+    memberSettings.delete(memberId);
+    res.status(204).send();
+  });
+
+  // Goals routes
   app.get("/api/goals/:memberId", (req, res) => {
     const { memberId } = req.params;
     const memberGoals = goals.filter((g) => g.memberId === memberId);
@@ -262,7 +363,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/goals", (req, res) => {
-    const { title, description, category, target, unit, memberId } = req.body;
+    const { title, description, category, target, unit, memberId, targetDate, milestones } = req.body;
     const newGoal: Goal = {
       id: `g${goalIdCounter++}`,
       title,
@@ -272,7 +373,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       target,
       unit,
       memberId,
-      milestones: [],
+      createdAt: new Date().toISOString().split("T")[0],
+      targetDate,
+      milestones: milestones || [],
     };
     goals.push(newGoal);
     res.status(201).json(newGoal);

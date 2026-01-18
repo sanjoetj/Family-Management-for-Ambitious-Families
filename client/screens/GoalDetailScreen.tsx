@@ -1,5 +1,5 @@
-import React from "react";
-import { StyleSheet, View, ScrollView, Pressable, ActivityIndicator } from "react-native";
+import React, { useState } from "react";
+import { StyleSheet, View, ScrollView, Pressable, ActivityIndicator, TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { RouteProp } from "@react-navigation/native";
@@ -21,6 +21,12 @@ interface Props {
   route: RouteProp<RootStackParamList, "GoalDetail">;
 }
 
+function formatDate(dateString?: string): string {
+  if (!dateString) return "";
+  const date = new Date(dateString);
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
+
 export default function GoalDetailScreen({ route }: Props) {
   const { goalId } = route.params;
   const insets = useSafeAreaInsets();
@@ -28,6 +34,8 @@ export default function GoalDetailScreen({ route }: Props) {
   const { theme } = useTheme();
   const { currentMember } = useFamily();
   const queryClient = useQueryClient();
+  const [newMilestoneTitle, setNewMilestoneTitle] = useState("");
+  const [showAddMilestone, setShowAddMilestone] = useState(false);
 
   const memberColor = currentMember?.color || "#7A6F9B";
 
@@ -45,9 +53,27 @@ export default function GoalDetailScreen({ route }: Props) {
     },
   });
 
+  const addMilestoneMutation = useMutation({
+    mutationFn: async (title: string) => {
+      return apiRequest("POST", `/api/goals/${goalId}/milestones`, { title });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/goals/detail", goalId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/goals", currentMember?.id] });
+      setNewMilestoneTitle("");
+      setShowAddMilestone(false);
+    },
+  });
+
   const handleToggleMilestone = (milestoneId: string, currentlyCompleted: boolean) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     toggleMilestoneMutation.mutate({ milestoneId, completed: !currentlyCompleted });
+  };
+
+  const handleAddMilestone = () => {
+    if (!newMilestoneTitle.trim()) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    addMilestoneMutation.mutate(newMilestoneTitle.trim());
   };
 
   if (isLoading) {
@@ -96,6 +122,27 @@ export default function GoalDetailScreen({ route }: Props) {
         <ThemedText type="body" style={{ color: theme.textSecondary, textAlign: "center" }}>
           {goal.description}
         </ThemedText>
+        
+        {(goal.createdAt || goal.targetDate) ? (
+          <View style={styles.dateRow}>
+            {goal.createdAt ? (
+              <View style={[styles.dateBadge, { backgroundColor: theme.backgroundDefault }]}>
+                <Feather name="calendar" size={14} color={theme.textSecondary} />
+                <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                  Started {formatDate(goal.createdAt)}
+                </ThemedText>
+              </View>
+            ) : null}
+            {goal.targetDate ? (
+              <View style={[styles.dateBadge, { backgroundColor: memberColor + "15" }]}>
+                <Feather name="flag" size={14} color={memberColor} />
+                <ThemedText type="small" style={{ color: memberColor }}>
+                  Target {formatDate(goal.targetDate)}
+                </ThemedText>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
       </Animated.View>
 
       <Animated.View
@@ -118,10 +165,49 @@ export default function GoalDetailScreen({ route }: Props) {
           <ThemedText type="h4" style={{ color: theme.text }}>
             Milestones
           </ThemedText>
-          <ThemedText type="small" style={{ color: theme.textSecondary }}>
-            {completedMilestones} of {milestones.length} completed
-          </ThemedText>
+          <View style={styles.milestonesHeaderRight}>
+            <ThemedText type="small" style={{ color: theme.textSecondary }}>
+              {completedMilestones} of {milestones.length} completed
+            </ThemedText>
+            <Pressable
+              onPress={() => setShowAddMilestone(!showAddMilestone)}
+              style={[styles.addMilestoneButton, { backgroundColor: memberColor }]}
+            >
+              <Feather name={showAddMilestone ? "x" : "plus"} size={16} color="#FFFFFF" />
+            </Pressable>
+          </View>
         </View>
+
+        {showAddMilestone ? (
+          <Animated.View 
+            entering={FadeInDown.springify()}
+            style={[styles.addMilestoneRow, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
+          >
+            <TextInput
+              value={newMilestoneTitle}
+              onChangeText={setNewMilestoneTitle}
+              placeholder="Enter milestone title..."
+              placeholderTextColor={theme.textSecondary}
+              style={[styles.milestoneInput, { color: theme.text }]}
+              testID="new-milestone-input"
+              autoFocus
+            />
+            <Pressable
+              onPress={handleAddMilestone}
+              disabled={!newMilestoneTitle.trim()}
+              style={({ pressed }) => [
+                styles.addButton,
+                {
+                  backgroundColor: newMilestoneTitle.trim() ? memberColor : theme.border,
+                  opacity: pressed ? 0.8 : 1,
+                },
+              ]}
+            >
+              <Feather name="check" size={18} color="#FFFFFF" />
+            </Pressable>
+          </Animated.View>
+        ) : null}
+
         <View style={styles.milestonesList}>
           {milestones.map((milestone, index) => (
             <Animated.View
@@ -153,17 +239,23 @@ export default function GoalDetailScreen({ route }: Props) {
                     <Feather name="check" size={14} color="#FFFFFF" />
                   ) : null}
                 </View>
-                <ThemedText
-                  type="body"
-                  style={{
-                    color: theme.text,
-                    flex: 1,
-                    textDecorationLine: milestone.completed ? "line-through" : "none",
-                    opacity: milestone.completed ? 0.7 : 1,
-                  }}
-                >
-                  {milestone.title}
-                </ThemedText>
+                <View style={styles.milestoneContent}>
+                  <ThemedText
+                    type="body"
+                    style={{
+                      color: theme.text,
+                      textDecorationLine: milestone.completed ? "line-through" : "none",
+                      opacity: milestone.completed ? 0.7 : 1,
+                    }}
+                  >
+                    {milestone.title}
+                  </ThemedText>
+                  {milestone.completed && milestone.completedDate ? (
+                    <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                      Completed {formatDate(milestone.completedDate)}
+                    </ThemedText>
+                  ) : null}
+                </View>
               </Pressable>
             </Animated.View>
           ))}
@@ -196,6 +288,21 @@ const styles = StyleSheet.create({
   title: {
     textAlign: "center",
   },
+  dateRow: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+    flexWrap: "wrap",
+    justifyContent: "center",
+    marginTop: Spacing.sm,
+  },
+  dateBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.full,
+  },
   progressCard: {
     alignItems: "center",
     padding: Spacing["2xl"],
@@ -217,6 +324,38 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignItems: "center",
   },
+  milestonesHeaderRight: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  addMilestoneButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addMilestoneRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    gap: Spacing.sm,
+  },
+  milestoneInput: {
+    flex: 1,
+    fontSize: 16,
+    paddingVertical: Spacing.sm,
+  },
+  addButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: "center",
+    justifyContent: "center",
+  },
   milestonesList: {
     gap: Spacing.sm,
   },
@@ -235,5 +374,9 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
+  },
+  milestoneContent: {
+    flex: 1,
+    gap: 2,
   },
 });

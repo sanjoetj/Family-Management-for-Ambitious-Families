@@ -14,6 +14,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
 import { SettingsModal } from "@/components/SettingsModal";
+import { AddFamilyMemberModal } from "@/components/AddFamilyMemberModal";
 import { useTheme } from "@/hooks/useTheme";
 import { useFamily } from "@/context/FamilyContext";
 import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
@@ -35,6 +36,8 @@ export default function ProfileScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const queryClient = useQueryClient();
   const [settingsModal, setSettingsModal] = useState<SettingsType | null>(null);
+  const [memberModalVisible, setMemberModalVisible] = useState(false);
+  const [editingMember, setEditingMember] = useState<FamilyMember | undefined>(undefined);
 
   const memberColor = currentMember?.color || "#7A6F9B";
 
@@ -52,9 +55,71 @@ export default function ProfileScreen() {
     },
   });
 
+  const createMemberMutation = useMutation({
+    mutationFn: async (member: { name: string; role: string; age?: number; color: string }) => {
+      return apiRequest("POST", "/api/family-members", member);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/family-members"] });
+    },
+  });
+
+  const updateMemberMutation = useMutation({
+    mutationFn: async ({ id, ...member }: { id: string; name: string; role: string; age?: number; color: string }) => {
+      return apiRequest("PUT", `/api/family-members/${id}`, member);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/family-members"] });
+    },
+  });
+
+  const deleteMemberMutation = useMutation({
+    mutationFn: async (memberId: string) => {
+      return apiRequest("DELETE", `/api/family-members/${memberId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/family-members"] });
+    },
+  });
+
   const handleSwitchMember = (member: FamilyMember) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setCurrentMemberId(member.id);
+  };
+
+  const handleEditMember = (member: FamilyMember) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setEditingMember(member);
+    setMemberModalVisible(true);
+  };
+
+  const handleAddMember = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setEditingMember(undefined);
+    setMemberModalVisible(true);
+  };
+
+  const handleSaveMember = (memberData: { id?: string; name: string; role: string; age?: number; color: string }) => {
+    if (memberData.id) {
+      updateMemberMutation.mutate({
+        id: memberData.id,
+        name: memberData.name,
+        role: memberData.role,
+        age: memberData.age,
+        color: memberData.color,
+      });
+    } else {
+      createMemberMutation.mutate({
+        name: memberData.name,
+        role: memberData.role,
+        age: memberData.age,
+        color: memberData.color,
+      });
+    }
+  };
+
+  const handleDeleteMember = (memberId: string) => {
+    deleteMemberMutation.mutate(memberId);
   };
 
   const handleLogout = () => {
@@ -99,6 +164,12 @@ export default function ProfileScreen() {
             entering={FadeInDown.delay(100).springify()}
             style={[styles.profileCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
           >
+            <Pressable
+              onPress={() => handleEditMember(currentMember)}
+              style={styles.editButton}
+            >
+              <Feather name="edit-2" size={16} color={memberColor} />
+            </Pressable>
             <View
               style={[
                 styles.avatarContainer,
@@ -124,14 +195,23 @@ export default function ProfileScreen() {
         ) : null}
 
         <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.section}>
-          <ThemedText type="h4" style={[styles.sectionTitle, { color: theme.text }]}>
-            Switch Family Member
-          </ThemedText>
+          <View style={styles.sectionHeader}>
+            <ThemedText type="h4" style={[styles.sectionTitle, { color: theme.text }]}>
+              Family Members
+            </ThemedText>
+            <Pressable
+              onPress={handleAddMember}
+              style={[styles.addMemberButton, { backgroundColor: memberColor }]}
+            >
+              <Feather name="plus" size={16} color="#FFFFFF" />
+            </Pressable>
+          </View>
           <View style={styles.familyGrid}>
             {allMembers.map((member) => (
               <Pressable
                 key={member.id}
                 onPress={() => handleSwitchMember(member)}
+                onLongPress={() => handleEditMember(member)}
                 style={({ pressed }) => [
                   styles.miniCard,
                   {
@@ -226,6 +306,20 @@ export default function ProfileScreen() {
           onChangeTheme={setMode}
         />
       ) : null}
+
+      <AddFamilyMemberModal
+        visible={memberModalVisible}
+        onClose={() => setMemberModalVisible(false)}
+        onSave={handleSaveMember}
+        onDelete={handleDeleteMember}
+        initialData={editingMember ? {
+          id: editingMember.id,
+          name: editingMember.name,
+          role: editingMember.role,
+          age: editingMember.age,
+          color: editingMember.color,
+        } : undefined}
+      />
     </>
   );
 }
@@ -242,6 +336,13 @@ const styles = StyleSheet.create({
     marginBottom: Spacing["2xl"],
     gap: Spacing.sm,
     ...Shadows.md,
+    position: "relative",
+  },
+  editButton: {
+    position: "absolute",
+    top: Spacing.md,
+    right: Spacing.md,
+    padding: Spacing.sm,
   },
   avatarContainer: {
     width: 100,
@@ -265,15 +366,29 @@ const styles = StyleSheet.create({
   section: {
     marginBottom: Spacing["2xl"],
   },
-  sectionTitle: {
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: Spacing.md,
+  },
+  sectionTitle: {
+    marginBottom: 0,
+  },
+  addMemberButton: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: "center",
+    justifyContent: "center",
   },
   familyGrid: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: CARD_GAP,
   },
   miniCard: {
-    flex: 1,
+    width: (width - Spacing.lg * 2 - CARD_GAP * 3) / 4,
     alignItems: "center",
     padding: Spacing.md,
     borderRadius: BorderRadius.md,

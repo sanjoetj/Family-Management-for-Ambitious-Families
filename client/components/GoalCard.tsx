@@ -13,6 +13,13 @@ import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
 
+export interface Milestone {
+  id: string;
+  title: string;
+  completed: boolean;
+  completedDate?: string;
+}
+
 export interface Goal {
   id: string;
   title: string;
@@ -22,7 +29,9 @@ export interface Goal {
   target: number;
   unit: string;
   memberId: string;
-  milestones: { id: string; title: string; completed: boolean }[];
+  milestones: Milestone[];
+  createdAt?: string;
+  targetDate?: string;
 }
 
 interface GoalCardProps {
