@@ -1,11 +1,12 @@
-import React, { useState } from "react";
-import { StyleSheet, View, ScrollView, Pressable } from "react-native";
+import React from "react";
+import { StyleSheet, View, ScrollView, Pressable, ActivityIndicator } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { RouteProp } from "@react-navigation/native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ThemedText } from "@/components/ThemedText";
 import { ProgressRing } from "@/components/ProgressRing";
@@ -14,177 +15,11 @@ import { useFamily } from "@/context/FamilyContext";
 import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { Goal } from "@/components/GoalCard";
+import { apiRequest } from "@/lib/query-client";
 
 interface Props {
   route: RouteProp<RootStackParamList, "GoalDetail">;
 }
-
-const getAllGoals = (): Goal[] => [
-  {
-    id: "g1",
-    title: "Emergency Fund",
-    description: "Build 6 months of expenses for financial security",
-    category: "financial",
-    progress: 4500,
-    target: 10000,
-    unit: "$",
-    memberId: "mom",
-    milestones: [
-      { id: "m1", title: "Save first $1,000", completed: true },
-      { id: "m2", title: "Reach $2,500", completed: true },
-      { id: "m3", title: "Reach $5,000", completed: false },
-      { id: "m4", title: "Complete goal", completed: false },
-    ],
-  },
-  {
-    id: "g2",
-    title: "Weekly Exercise",
-    description: "5 workout days per week for better health",
-    category: "health",
-    progress: 3,
-    target: 5,
-    unit: "days",
-    memberId: "mom",
-    milestones: [
-      { id: "m5", title: "Complete 1 week streak", completed: true },
-      { id: "m6", title: "Complete 4 week streak", completed: false },
-    ],
-  },
-  {
-    id: "g3",
-    title: "College Fund",
-    description: "Save for kids education and future opportunities",
-    category: "financial",
-    progress: 15000,
-    target: 50000,
-    unit: "$",
-    memberId: "mom",
-    milestones: [
-      { id: "m7", title: "Open 529 account", completed: true },
-      { id: "m8", title: "Reach $10,000", completed: true },
-      { id: "m9", title: "Reach $25,000", completed: false },
-    ],
-  },
-  {
-    id: "g4",
-    title: "Retirement Contribution",
-    description: "Max out 401k this year for long-term security",
-    category: "financial",
-    progress: 8000,
-    target: 22500,
-    unit: "$",
-    memberId: "dad",
-    milestones: [
-      { id: "m10", title: "Increase contribution to 15%", completed: true },
-      { id: "m11", title: "Reach 50% of goal", completed: false },
-      { id: "m12", title: "Max out contribution", completed: false },
-    ],
-  },
-  {
-    id: "g5",
-    title: "Run 100 Miles Monthly",
-    description: "Train for upcoming half marathon",
-    category: "health",
-    progress: 45,
-    target: 100,
-    unit: "miles",
-    memberId: "dad",
-    milestones: [
-      { id: "m13", title: "Complete first 25 miles", completed: true },
-      { id: "m14", title: "Reach 50 miles", completed: false },
-      { id: "m15", title: "Complete 100 miles", completed: false },
-    ],
-  },
-  {
-    id: "g6",
-    title: "Lower Cholesterol",
-    description: "Improve heart health through diet and exercise",
-    category: "health",
-    progress: 180,
-    target: 160,
-    unit: "mg/dL",
-    memberId: "dad",
-    milestones: [
-      { id: "m16", title: "Schedule doctor visit", completed: true },
-      { id: "m17", title: "Start Mediterranean diet", completed: true },
-    ],
-  },
-  {
-    id: "g7",
-    title: "Save for New Bike",
-    description: "Mountain bike for outdoor adventures",
-    category: "financial",
-    progress: 120,
-    target: 300,
-    unit: "$",
-    memberId: "son",
-    milestones: [
-      { id: "m18", title: "Save first $50", completed: true },
-      { id: "m19", title: "Reach halfway", completed: false },
-      { id: "m20", title: "Buy the bike!", completed: false },
-    ],
-  },
-  {
-    id: "g8",
-    title: "Make Varsity Basketball",
-    description: "Improve skills for next season tryouts",
-    category: "health",
-    progress: 60,
-    target: 100,
-    unit: "%",
-    memberId: "son",
-    milestones: [
-      { id: "m21", title: "Practice free throws daily", completed: true },
-      { id: "m22", title: "Improve dribbling", completed: true },
-      { id: "m23", title: "Increase endurance", completed: false },
-    ],
-  },
-  {
-    id: "g9",
-    title: "Save for Art Supplies",
-    description: "Professional art kit for creative projects",
-    category: "financial",
-    progress: 45,
-    target: 80,
-    unit: "$",
-    memberId: "daughter",
-    milestones: [
-      { id: "m24", title: "Start saving allowance", completed: true },
-      { id: "m25", title: "Reach halfway", completed: true },
-    ],
-  },
-  {
-    id: "g10",
-    title: "Complete All Swim Levels",
-    description: "Earn advanced swimmer badge",
-    category: "health",
-    progress: 3,
-    target: 5,
-    unit: "levels",
-    memberId: "daughter",
-    milestones: [
-      { id: "m26", title: "Complete level 1", completed: true },
-      { id: "m27", title: "Complete level 2", completed: true },
-      { id: "m28", title: "Complete level 3", completed: true },
-      { id: "m29", title: "Complete level 4", completed: false },
-      { id: "m30", title: "Complete level 5", completed: false },
-    ],
-  },
-  {
-    id: "g11",
-    title: "Read 20 Books",
-    description: "Summer reading challenge for fun and learning",
-    category: "health",
-    progress: 8,
-    target: 20,
-    unit: "books",
-    memberId: "daughter",
-    milestones: [
-      { id: "m31", title: "Read first 5 books", completed: true },
-      { id: "m32", title: "Reach halfway", completed: false },
-    ],
-  },
-];
 
 export default function GoalDetailScreen({ route }: Props) {
   const { goalId } = route.params;
@@ -192,13 +27,36 @@ export default function GoalDetailScreen({ route }: Props) {
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const { currentMember } = useFamily();
-
-  const allGoals = getAllGoals();
-  const goal = allGoals.find((g) => g.id === goalId);
-  
-  const [milestones, setMilestones] = useState(goal?.milestones || []);
+  const queryClient = useQueryClient();
 
   const memberColor = currentMember?.color || "#7A6F9B";
+
+  const { data: goal, isLoading } = useQuery<Goal>({
+    queryKey: ["/api/goals/detail", goalId],
+  });
+
+  const toggleMilestoneMutation = useMutation({
+    mutationFn: async ({ milestoneId, completed }: { milestoneId: string; completed: boolean }) => {
+      return apiRequest("PATCH", `/api/goals/${goalId}/milestones/${milestoneId}`, { completed });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/goals/detail", goalId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/goals", currentMember?.id] });
+    },
+  });
+
+  const handleToggleMilestone = (milestoneId: string, currentlyCompleted: boolean) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    toggleMilestoneMutation.mutate({ milestoneId, completed: !currentlyCompleted });
+  };
+
+  if (isLoading) {
+    return (
+      <View style={[styles.container, styles.centered, { backgroundColor: theme.backgroundRoot }]}>
+        <ActivityIndicator size="large" color={memberColor} />
+      </View>
+    );
+  }
 
   if (!goal) {
     return (
@@ -211,14 +69,8 @@ export default function GoalDetailScreen({ route }: Props) {
   }
 
   const progressPercent = Math.min((goal.progress / goal.target) * 100, 100);
+  const milestones = goal.milestones || [];
   const completedMilestones = milestones.filter((m) => m.completed).length;
-
-  const handleToggleMilestone = (id: string) => {
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    setMilestones((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, completed: !m.completed } : m))
-    );
-  };
 
   return (
     <ScrollView
@@ -277,7 +129,7 @@ export default function GoalDetailScreen({ route }: Props) {
               entering={FadeInDown.delay(350 + index * 50).springify()}
             >
               <Pressable
-                onPress={() => handleToggleMilestone(milestone.id)}
+                onPress={() => handleToggleMilestone(milestone.id, milestone.completed)}
                 style={({ pressed }) => [
                   styles.milestoneItem,
                   {
@@ -324,6 +176,10 @@ export default function GoalDetailScreen({ route }: Props) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  centered: {
+    alignItems: "center",
+    justifyContent: "center",
   },
   header: {
     alignItems: "center",

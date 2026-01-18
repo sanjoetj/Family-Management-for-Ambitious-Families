@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { StyleSheet, View, Pressable, Dimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -9,29 +9,48 @@ import { Image } from "expo-image";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
-import { FamilyMemberCard } from "@/components/FamilyMemberCard";
+import { SettingsModal } from "@/components/SettingsModal";
 import { useTheme } from "@/hooks/useTheme";
 import { useFamily } from "@/context/FamilyContext";
 import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { FamilyMember } from "@/constants/familyData";
+import { apiRequest } from "@/lib/query-client";
 
 const { width } = Dimensions.get("window");
 const CARD_GAP = Spacing.md;
-const CARD_WIDTH = (width - Spacing.lg * 2 - CARD_GAP * 3) / 4;
+
+type SettingsType = "notifications" | "appearance" | "privacy" | "help";
 
 export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
-  const { theme } = useTheme();
+  const { theme, mode, setMode } = useTheme();
   const { currentMember, allMembers, setCurrentMemberId } = useFamily();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const queryClient = useQueryClient();
+  const [settingsModal, setSettingsModal] = useState<SettingsType | null>(null);
 
   const memberColor = currentMember?.color || "#7A6F9B";
+
+  const { data: settings } = useQuery<{ notificationsEnabled: boolean }>({
+    queryKey: ["/api/settings", currentMember?.id],
+    enabled: !!currentMember,
+  });
+
+  const updateSettingsMutation = useMutation({
+    mutationFn: async (notificationsEnabled: boolean) => {
+      return apiRequest("PATCH", `/api/settings/${currentMember?.id}`, { notificationsEnabled });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/settings", currentMember?.id] });
+    },
+  });
 
   const handleSwitchMember = (member: FamilyMember) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
@@ -48,142 +67,166 @@ export default function ProfileScreen() {
     );
   };
 
+  const handleSettingsPress = (type: SettingsType) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setSettingsModal(type);
+  };
+
+  const handleToggleNotifications = (value: boolean) => {
+    updateSettingsMutation.mutate(value);
+  };
+
   const settingsItems = [
-    { id: "notifications", icon: "bell" as const, label: "Notifications", onPress: () => {} },
-    { id: "appearance", icon: "moon" as const, label: "Appearance", onPress: () => {} },
-    { id: "privacy", icon: "lock" as const, label: "Privacy", onPress: () => {} },
-    { id: "help", icon: "help-circle" as const, label: "Help & Support", onPress: () => {} },
+    { id: "notifications" as const, icon: "bell" as const, label: "Notifications" },
+    { id: "appearance" as const, icon: "moon" as const, label: "Appearance" },
+    { id: "privacy" as const, icon: "lock" as const, label: "Privacy" },
+    { id: "help" as const, icon: "help-circle" as const, label: "Help & Support" },
   ];
 
   return (
-    <KeyboardAwareScrollViewCompat
-      style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
-      contentContainerStyle={{
-        paddingTop: headerHeight + Spacing.xl,
-        paddingBottom: tabBarHeight + Spacing["2xl"],
-        paddingHorizontal: Spacing.lg,
-      }}
-      scrollIndicatorInsets={{ bottom: insets.bottom }}
-    >
-      {currentMember ? (
-        <Animated.View
-          entering={FadeInDown.delay(100).springify()}
-          style={[styles.profileCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
-        >
-          <View
-            style={[
-              styles.avatarContainer,
-              {
-                backgroundColor: memberColor + "20",
-              },
-            ]}
+    <>
+      <KeyboardAwareScrollViewCompat
+        style={[styles.container, { backgroundColor: theme.backgroundRoot }]}
+        contentContainerStyle={{
+          paddingTop: headerHeight + Spacing.xl,
+          paddingBottom: tabBarHeight + Spacing["2xl"],
+          paddingHorizontal: Spacing.lg,
+        }}
+        scrollIndicatorInsets={{ bottom: insets.bottom }}
+      >
+        {currentMember ? (
+          <Animated.View
+            entering={FadeInDown.delay(100).springify()}
+            style={[styles.profileCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}
           >
-            <Image
-              source={currentMember.avatar}
-              style={styles.avatar}
-              contentFit="cover"
-            />
-          </View>
-          <ThemedText type="h2" style={{ color: theme.text }}>
-            {currentMember.name}
-          </ThemedText>
-          <ThemedText type="body" style={{ color: theme.textSecondary }}>
-            {currentMember.age ? `${currentMember.role}, ${currentMember.age} years old` : currentMember.role}
-          </ThemedText>
-          <View style={[styles.colorBar, { backgroundColor: memberColor }]} />
-        </Animated.View>
-      ) : null}
-
-      <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.section}>
-        <ThemedText type="h4" style={[styles.sectionTitle, { color: theme.text }]}>
-          Switch Family Member
-        </ThemedText>
-        <View style={styles.familyGrid}>
-          {allMembers.map((member) => (
-            <Pressable
-              key={member.id}
-              onPress={() => handleSwitchMember(member)}
-              style={({ pressed }) => [
-                styles.miniCard,
+            <View
+              style={[
+                styles.avatarContainer,
                 {
-                  backgroundColor: theme.backgroundDefault,
-                  borderColor: member.id === currentMember?.id ? member.color : theme.border,
-                  borderWidth: member.id === currentMember?.id ? 2 : 1,
-                  opacity: pressed ? 0.8 : 1,
+                  backgroundColor: memberColor + "20",
                 },
               ]}
-              testID={`switch-member-${member.id}`}
             >
               <Image
-                source={member.avatar}
-                style={styles.miniAvatar}
+                source={currentMember.avatar}
+                style={styles.avatar}
                 contentFit="cover"
               />
-              <ThemedText
-                type="small"
-                style={{
-                  color: member.id === currentMember?.id ? member.color : theme.text,
-                  fontWeight: member.id === currentMember?.id ? "600" : "400",
-                }}
-              >
-                {member.name}
-              </ThemedText>
-            </Pressable>
-          ))}
-        </View>
-      </Animated.View>
+            </View>
+            <ThemedText type="h2" style={{ color: theme.text }}>
+              {currentMember.name}
+            </ThemedText>
+            <ThemedText type="body" style={{ color: theme.textSecondary }}>
+              {currentMember.age ? `${currentMember.role}, ${currentMember.age} years old` : currentMember.role}
+            </ThemedText>
+            <View style={[styles.colorBar, { backgroundColor: memberColor }]} />
+          </Animated.View>
+        ) : null}
 
-      <Animated.View entering={FadeInDown.delay(300).springify()} style={styles.section}>
-        <ThemedText type="h4" style={[styles.sectionTitle, { color: theme.text }]}>
-          Settings
-        </ThemedText>
-        <View style={[styles.settingsCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
-          {settingsItems.map((item, index) => (
-            <Pressable
-              key={item.id}
-              onPress={item.onPress}
-              style={({ pressed }) => [
-                styles.settingsItem,
-                {
-                  borderBottomColor: theme.border,
-                  borderBottomWidth: index < settingsItems.length - 1 ? 1 : 0,
-                  opacity: pressed ? 0.7 : 1,
-                },
-              ]}
-              testID={`settings-${item.id}`}
-            >
-              <View style={[styles.settingsIcon, { backgroundColor: memberColor + "15" }]}>
-                <Feather name={item.icon} size={18} color={memberColor} />
-              </View>
-              <ThemedText type="body" style={{ color: theme.text, flex: 1 }}>
-                {item.label}
-              </ThemedText>
-              <Feather name="chevron-right" size={20} color={theme.textSecondary} />
-            </Pressable>
-          ))}
-        </View>
-      </Animated.View>
-
-      <Animated.View entering={FadeInDown.delay(400).springify()} style={styles.section}>
-        <Pressable
-          onPress={handleLogout}
-          style={({ pressed }) => [
-            styles.logoutButton,
-            {
-              backgroundColor: theme.backgroundDefault,
-              borderColor: theme.error,
-              opacity: pressed ? 0.8 : 1,
-            },
-          ]}
-          testID="logout-button"
-        >
-          <Feather name="log-out" size={18} color={theme.error} />
-          <ThemedText type="body" style={{ color: theme.error, fontWeight: "500" }}>
-            Switch Account
+        <Animated.View entering={FadeInDown.delay(200).springify()} style={styles.section}>
+          <ThemedText type="h4" style={[styles.sectionTitle, { color: theme.text }]}>
+            Switch Family Member
           </ThemedText>
-        </Pressable>
-      </Animated.View>
-    </KeyboardAwareScrollViewCompat>
+          <View style={styles.familyGrid}>
+            {allMembers.map((member) => (
+              <Pressable
+                key={member.id}
+                onPress={() => handleSwitchMember(member)}
+                style={({ pressed }) => [
+                  styles.miniCard,
+                  {
+                    backgroundColor: theme.backgroundDefault,
+                    borderColor: member.id === currentMember?.id ? member.color : theme.border,
+                    borderWidth: member.id === currentMember?.id ? 2 : 1,
+                    opacity: pressed ? 0.8 : 1,
+                  },
+                ]}
+                testID={`switch-member-${member.id}`}
+              >
+                <Image
+                  source={member.avatar}
+                  style={styles.miniAvatar}
+                  contentFit="cover"
+                />
+                <ThemedText
+                  type="small"
+                  style={{
+                    color: member.id === currentMember?.id ? member.color : theme.text,
+                    fontWeight: member.id === currentMember?.id ? "600" : "400",
+                  }}
+                >
+                  {member.name}
+                </ThemedText>
+              </Pressable>
+            ))}
+          </View>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(300).springify()} style={styles.section}>
+          <ThemedText type="h4" style={[styles.sectionTitle, { color: theme.text }]}>
+            Settings
+          </ThemedText>
+          <View style={[styles.settingsCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
+            {settingsItems.map((item, index) => (
+              <Pressable
+                key={item.id}
+                onPress={() => handleSettingsPress(item.id)}
+                style={({ pressed }) => [
+                  styles.settingsItem,
+                  {
+                    borderBottomColor: theme.border,
+                    borderBottomWidth: index < settingsItems.length - 1 ? 1 : 0,
+                    opacity: pressed ? 0.7 : 1,
+                  },
+                ]}
+                testID={`settings-${item.id}`}
+              >
+                <View style={[styles.settingsIcon, { backgroundColor: memberColor + "15" }]}>
+                  <Feather name={item.icon} size={18} color={memberColor} />
+                </View>
+                <ThemedText type="body" style={{ color: theme.text, flex: 1 }}>
+                  {item.label}
+                </ThemedText>
+                <Feather name="chevron-right" size={20} color={theme.textSecondary} />
+              </Pressable>
+            ))}
+          </View>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(400).springify()} style={styles.section}>
+          <Pressable
+            onPress={handleLogout}
+            style={({ pressed }) => [
+              styles.logoutButton,
+              {
+                backgroundColor: theme.backgroundDefault,
+                borderColor: theme.error,
+                opacity: pressed ? 0.8 : 1,
+              },
+            ]}
+            testID="logout-button"
+          >
+            <Feather name="log-out" size={18} color={theme.error} />
+            <ThemedText type="body" style={{ color: theme.error, fontWeight: "500" }}>
+              Switch Account
+            </ThemedText>
+          </Pressable>
+        </Animated.View>
+      </KeyboardAwareScrollViewCompat>
+
+      {settingsModal ? (
+        <SettingsModal
+          visible={!!settingsModal}
+          onClose={() => setSettingsModal(null)}
+          type={settingsModal}
+          memberColor={memberColor}
+          notificationsEnabled={settings?.notificationsEnabled ?? false}
+          onToggleNotifications={handleToggleNotifications}
+          themeMode={mode}
+          onChangeTheme={setMode}
+        />
+      ) : null}
+    </>
   );
 }
 

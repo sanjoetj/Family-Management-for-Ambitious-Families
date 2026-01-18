@@ -3,7 +3,11 @@ import { StyleSheet, View, FlatList, RefreshControl } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
+import { useQuery } from "@tanstack/react-query";
+import * as Haptics from "expo-haptics";
 
 import { ThemedText } from "@/components/ThemedText";
 import { TaskCard, Task } from "@/components/TaskCard";
@@ -14,6 +18,8 @@ import { ProgressRing } from "@/components/ProgressRing";
 import { useTheme } from "@/hooks/useTheme";
 import { useFamily } from "@/context/FamilyContext";
 import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
+import { RootStackParamList } from "@/navigation/RootStackNavigator";
+import { getApiUrl } from "@/lib/query-client";
 
 const getInitialTasks = (memberId: string): Task[] => {
   const tasksByMember: Record<string, Task[]> = {
@@ -41,56 +47,43 @@ const getInitialTasks = (memberId: string): Task[] => {
   return tasksByMember[memberId] || [];
 };
 
-const getGoalSummary = (memberId: string): Goal[] => {
-  const goalsByMember: Record<string, Goal[]> = {
-    mom: [
-      { id: "g1", title: "Emergency Fund", description: "6 months expenses", category: "financial", progress: 4500, target: 10000, unit: "$", memberId: "mom", milestones: [] },
-      { id: "g2", title: "Weekly Exercise", description: "5 days per week", category: "health", progress: 3, target: 5, unit: "days", memberId: "mom", milestones: [] },
-    ],
-    dad: [
-      { id: "g3", title: "Retirement Savings", description: "Annual contribution", category: "financial", progress: 8000, target: 20000, unit: "$", memberId: "dad", milestones: [] },
-      { id: "g4", title: "Run 100 miles", description: "Monthly goal", category: "health", progress: 45, target: 100, unit: "mi", memberId: "dad", milestones: [] },
-    ],
-    son: [
-      { id: "g5", title: "Save for Bike", description: "New mountain bike", category: "financial", progress: 120, target: 300, unit: "$", memberId: "son", milestones: [] },
-      { id: "g6", title: "Basketball Skills", description: "Make varsity team", category: "health", progress: 60, target: 100, unit: "%", memberId: "son", milestones: [] },
-    ],
-    daughter: [
-      { id: "g7", title: "Save for Art Kit", description: "Professional supplies", category: "financial", progress: 45, target: 80, unit: "$", memberId: "daughter", milestones: [] },
-      { id: "g8", title: "Swimming Badge", description: "Complete all levels", category: "health", progress: 3, target: 5, unit: "levels", memberId: "daughter", milestones: [] },
-    ],
-  };
-  return goalsByMember[memberId] || [];
-};
-
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const { currentMember } = useFamily();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const [refreshing, setRefreshing] = useState(false);
   const [tasks, setTasks] = useState<Task[]>(() =>
     currentMember ? getInitialTasks(currentMember.id) : []
   );
 
   const memberColor = currentMember?.color || "#7A6F9B";
-  const goals = currentMember ? getGoalSummary(currentMember.id) : [];
 
-  const onRefresh = useCallback(() => {
+  const { data: goals = [], refetch: refetchGoals } = useQuery<Goal[]>({
+    queryKey: ["/api/goals", currentMember?.id],
+    enabled: !!currentMember,
+  });
+
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setTimeout(() => {
-      if (currentMember) {
-        setTasks(getInitialTasks(currentMember.id));
-      }
-      setRefreshing(false);
-    }, 1000);
-  }, [currentMember]);
+    if (currentMember) {
+      setTasks(getInitialTasks(currentMember.id));
+      await refetchGoals();
+    }
+    setRefreshing(false);
+  }, [currentMember, refetchGoals]);
 
   const handleToggleTask = (taskId: string) => {
     setTasks((prev) =>
       prev.map((t) => (t.id === taskId ? { ...t, completed: !t.completed } : t))
     );
+  };
+
+  const handleGoalPress = (goal: Goal) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    navigation.navigate("GoalDetail", { goalId: goal.id });
   };
 
   const completedTasks = tasks.filter((t) => t.completed).length;
@@ -152,7 +145,7 @@ export default function DashboardScreen() {
         <View style={styles.goalList}>
           {goals.slice(0, 2).map((goal, index) => (
             <Animated.View key={goal.id} entering={FadeInDown.delay(350 + index * 50).springify()}>
-              <GoalCard goal={goal} memberColor={memberColor} onPress={() => {}} />
+              <GoalCard goal={goal} memberColor={memberColor} onPress={handleGoalPress} />
             </Animated.View>
           ))}
         </View>

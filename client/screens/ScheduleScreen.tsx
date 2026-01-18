@@ -1,66 +1,24 @@
 import React, { useState, useCallback, useRef } from "react";
-import { StyleSheet, View, ScrollView, Pressable, RefreshControl, Dimensions } from "react-native";
+import { StyleSheet, View, ScrollView, Pressable, RefreshControl } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
 import Animated, { FadeInDown, FadeIn } from "react-native-reanimated";
+import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { ThemedText } from "@/components/ThemedText";
 import { ScheduleEvent, ScheduleEventData } from "@/components/ScheduleEvent";
 import { EmptyState } from "@/components/EmptyState";
+import { AddEventModal } from "@/components/AddEventModal";
 import { useTheme } from "@/hooks/useTheme";
 import { useFamily } from "@/context/FamilyContext";
 import { Spacing, BorderRadius } from "@/constants/theme";
-
-const { width } = Dimensions.get("window");
+import { apiRequest } from "@/lib/query-client";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const FULL_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
-const getScheduleEvents = (memberId: string): ScheduleEventData[] => {
-  const eventsByMember: Record<string, ScheduleEventData[]> = {
-    mom: [
-      { id: "e1", title: "Morning Yoga", startTime: "6:30", endTime: "7:30", category: "health", memberId: "mom", day: 0 },
-      { id: "e2", title: "Work", startTime: "9:00", endTime: "17:00", category: "work", memberId: "mom", day: 0 },
-      { id: "e3", title: "Family Budget Review", startTime: "19:00", endTime: "20:00", category: "financial", memberId: "mom", day: 1 },
-      { id: "e4", title: "Pilates Class", startTime: "7:00", endTime: "8:00", category: "health", memberId: "mom", day: 2 },
-      { id: "e5", title: "Work", startTime: "9:00", endTime: "17:00", category: "work", memberId: "mom", day: 2 },
-      { id: "e6", title: "Doctor Appointment", startTime: "14:00", endTime: "15:00", category: "health", memberId: "mom", day: 4 },
-      { id: "e7", title: "Family Game Night", startTime: "19:00", endTime: "21:00", category: "family", memberId: "mom", day: 5 },
-    ],
-    dad: [
-      { id: "e8", title: "Morning Run", startTime: "6:00", endTime: "7:00", category: "health", memberId: "dad", day: 0 },
-      { id: "e9", title: "Work", startTime: "8:30", endTime: "17:30", category: "work", memberId: "dad", day: 0 },
-      { id: "e10", title: "Investment Review", startTime: "19:30", endTime: "20:30", category: "financial", memberId: "dad", day: 1 },
-      { id: "e11", title: "Work", startTime: "8:30", endTime: "17:30", category: "work", memberId: "dad", day: 2 },
-      { id: "e12", title: "Gym Session", startTime: "18:00", endTime: "19:00", category: "health", memberId: "dad", day: 3 },
-      { id: "e13", title: "Soccer with Alex", startTime: "10:00", endTime: "12:00", category: "family", memberId: "dad", day: 5 },
-      { id: "e14", title: "Financial Planning", startTime: "15:00", endTime: "16:00", category: "financial", memberId: "dad", day: 6 },
-    ],
-    son: [
-      { id: "e15", title: "School", startTime: "8:00", endTime: "15:00", category: "school", memberId: "son", day: 0 },
-      { id: "e16", title: "Basketball Practice", startTime: "16:00", endTime: "17:30", category: "health", memberId: "son", day: 0 },
-      { id: "e17", title: "School", startTime: "8:00", endTime: "15:00", category: "school", memberId: "son", day: 1 },
-      { id: "e18", title: "Math Tutoring", startTime: "16:00", endTime: "17:00", category: "school", memberId: "son", day: 1 },
-      { id: "e19", title: "School", startTime: "8:00", endTime: "15:00", category: "school", memberId: "son", day: 2 },
-      { id: "e20", title: "Basketball Practice", startTime: "16:00", endTime: "17:30", category: "health", memberId: "son", day: 2 },
-      { id: "e21", title: "Soccer with Dad", startTime: "10:00", endTime: "12:00", category: "family", memberId: "son", day: 5 },
-      { id: "e22", title: "Gaming with Friends", startTime: "14:00", endTime: "16:00", category: "personal", memberId: "son", day: 6 },
-    ],
-    daughter: [
-      { id: "e23", title: "School", startTime: "8:30", endTime: "15:30", category: "school", memberId: "daughter", day: 0 },
-      { id: "e24", title: "Piano Lesson", startTime: "16:30", endTime: "17:30", category: "personal", memberId: "daughter", day: 0 },
-      { id: "e25", title: "School", startTime: "8:30", endTime: "15:30", category: "school", memberId: "daughter", day: 1 },
-      { id: "e26", title: "Swimming Class", startTime: "17:00", endTime: "18:00", category: "health", memberId: "daughter", day: 1 },
-      { id: "e27", title: "School", startTime: "8:30", endTime: "15:30", category: "school", memberId: "daughter", day: 2 },
-      { id: "e28", title: "Art Club", startTime: "16:00", endTime: "17:30", category: "personal", memberId: "daughter", day: 3 },
-      { id: "e29", title: "Swimming Class", startTime: "10:00", endTime: "11:00", category: "health", memberId: "daughter", day: 5 },
-      { id: "e30", title: "Reading Time", startTime: "15:00", endTime: "16:00", category: "personal", memberId: "daughter", day: 6 },
-    ],
-  };
-  return eventsByMember[memberId] || [];
-};
 
 export default function ScheduleScreen() {
   const insets = useSafeAreaInsets();
@@ -68,22 +26,102 @@ export default function ScheduleScreen() {
   const tabBarHeight = useBottomTabBarHeight();
   const { theme } = useTheme();
   const { currentMember } = useFamily();
+  const queryClient = useQueryClient();
   const [selectedDay, setSelectedDay] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [modalVisible, setModalVisible] = useState(false);
+  const [editingEvent, setEditingEvent] = useState<ScheduleEventData | undefined>(undefined);
   const scrollViewRef = useRef<ScrollView>(null);
 
   const memberColor = currentMember?.color || "#7A6F9B";
-  const allEvents = currentMember ? getScheduleEvents(currentMember.id) : [];
+
+  const { data: allEvents = [], refetch } = useQuery<ScheduleEventData[]>({
+    queryKey: ["/api/schedule", currentMember?.id],
+    enabled: !!currentMember,
+  });
+
   const dayEvents = allEvents.filter((e) => e.day === selectedDay);
 
-  const onRefresh = useCallback(() => {
+  const createEventMutation = useMutation({
+    mutationFn: async (event: Omit<ScheduleEventData, "id" | "memberId">) => {
+      return apiRequest("POST", "/api/schedule", { ...event, memberId: currentMember?.id });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/schedule", currentMember?.id] });
+    },
+  });
+
+  const updateEventMutation = useMutation({
+    mutationFn: async ({ id, ...event }: { id: string } & Partial<ScheduleEventData>) => {
+      return apiRequest("PUT", `/api/schedule/${id}`, event);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/schedule", currentMember?.id] });
+    },
+  });
+
+  const deleteEventMutation = useMutation({
+    mutationFn: async (eventId: string) => {
+      return apiRequest("DELETE", `/api/schedule/${eventId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/schedule", currentMember?.id] });
+    },
+  });
+
+  const onRefresh = useCallback(async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 1000);
-  }, []);
+    await refetch();
+    setRefreshing(false);
+  }, [refetch]);
 
   const handleDaySelect = (index: number) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setSelectedDay(index);
+  };
+
+  const handleAddEvent = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    setEditingEvent(undefined);
+    setModalVisible(true);
+  };
+
+  const handleEditEvent = (event: ScheduleEventData) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setEditingEvent(event);
+    setModalVisible(true);
+  };
+
+  const handleSaveEvent = (eventData: {
+    id?: string;
+    title: string;
+    startTime: string;
+    endTime: string;
+    category: string;
+    day: number;
+  }) => {
+    if (eventData.id) {
+      updateEventMutation.mutate({
+        id: eventData.id,
+        title: eventData.title,
+        startTime: eventData.startTime,
+        endTime: eventData.endTime,
+        category: eventData.category,
+        day: eventData.day,
+      });
+    } else {
+      createEventMutation.mutate({
+        title: eventData.title,
+        startTime: eventData.startTime,
+        endTime: eventData.endTime,
+        category: eventData.category,
+        day: eventData.day,
+      });
+    }
+  };
+
+  const handleDeleteEvent = (eventId: string) => {
+    deleteEventMutation.mutate(eventId);
   };
 
   return (
@@ -153,11 +191,20 @@ export default function ScheduleScreen() {
         }
         showsVerticalScrollIndicator={false}
       >
-        <Animated.View entering={FadeIn.duration(200)}>
-          <ThemedText type="h3" style={[styles.dayTitle, { color: theme.text }]}>
-            {FULL_DAYS[selectedDay]}
-          </ThemedText>
-        </Animated.View>
+        <View style={styles.dayHeader}>
+          <Animated.View entering={FadeIn.duration(200)}>
+            <ThemedText type="h3" style={{ color: theme.text }}>
+              {FULL_DAYS[selectedDay]}
+            </ThemedText>
+          </Animated.View>
+          <Pressable
+            onPress={handleAddEvent}
+            style={[styles.addButton, { backgroundColor: memberColor }]}
+            testID="add-event-button"
+          >
+            <Feather name="plus" size={20} color="#FFFFFF" />
+          </Pressable>
+        </View>
 
         {dayEvents.length > 0 ? (
           <View style={styles.eventsList}>
@@ -166,7 +213,9 @@ export default function ScheduleScreen() {
                 key={event.id}
                 entering={FadeInDown.delay(100 + index * 50).springify()}
               >
-                <ScheduleEvent event={event} memberColor={memberColor} />
+                <Pressable onPress={() => handleEditEvent(event)}>
+                  <ScheduleEvent event={event} memberColor={memberColor} />
+                </Pressable>
               </Animated.View>
             ))}
           </View>
@@ -178,6 +227,16 @@ export default function ScheduleScreen() {
           />
         )}
       </ScrollView>
+
+      <AddEventModal
+        visible={modalVisible}
+        onClose={() => setModalVisible(false)}
+        onSave={handleSaveEvent}
+        onDelete={handleDeleteEvent}
+        initialData={editingEvent}
+        selectedDay={selectedDay}
+        memberColor={memberColor}
+      />
     </View>
   );
 }
@@ -212,8 +271,18 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingTop: Spacing.lg,
   },
-  dayTitle: {
+  dayHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
     marginBottom: Spacing.lg,
+  },
+  addButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: "center",
+    justifyContent: "center",
   },
   eventsList: {
     gap: Spacing.md,
