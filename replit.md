@@ -1,13 +1,16 @@
 # Family Dashboard
 
 ## Overview
-A mobile family management app built with React Native (Expo) and Express.js backend. The app helps a family of four (Mom, Dad, 13-year-old son, and 11-year-old daughter) stay organized with personalized dashboards, weekly schedules, and goal tracking for financial and health milestones.
+A mobile family management app built with React Native (Expo) and Express.js backend. The app helps a family of four (Mom, Dad, 13-year-old son Alex, and 11-year-old daughter Emma) stay organized with personalized dashboards, weekly schedules, and goal tracking for financial and health milestones.
 
 ## Current State
 - **MVP Complete**: Family selection, personalized dashboards, weekly schedule view, goal tracking with milestones
+- **Family Management**: Full CRUD operations for family members (add, edit, delete)
+- **Goal Tracking**: Create/edit/delete goals, add milestones, toggle milestone completion, date tracking
+- **Schedule Integration**: Dashboard displays real-time schedule events filtered by current day
 - **Frontend**: React Native with Expo SDK 54, React Navigation 7, custom design system following design_guidelines.md
-- **Backend**: Express.js with in-memory storage for tasks, goals, and schedules
-- **Data**: Currently using sample data with local state management
+- **Backend**: Express.js with in-memory storage for family members, goals, schedules, and settings
+- **Data Sync**: React Query for data fetching with automatic cache invalidation
 
 ## Project Architecture
 
@@ -16,59 +19,82 @@ A mobile family management app built with React Native (Expo) and Express.js bac
 client/
 ├── App.tsx                    # Root app with providers (FamilyContext, QueryClient)
 ├── components/
+│   ├── AddFamilyMemberModal.tsx # Add/edit family member modal
+│   ├── AddGoalModal.tsx       # Add/edit goal modal
 │   ├── EmptyState.tsx         # Empty state with illustration
 │   ├── ErrorBoundary.tsx      # Error handling wrapper
 │   ├── FamilyMemberCard.tsx   # Family member selection card
-│   ├── GoalCard.tsx           # Goal display with progress
+│   ├── GoalCard.tsx           # Goal display with progress (includes date info)
 │   ├── ProgressRing.tsx       # Circular progress indicator
 │   ├── ScheduleEvent.tsx      # Schedule event display
 │   ├── SectionHeader.tsx      # Section headers with actions
-│   ├── TaskCard.tsx           # Task with checkbox
+│   ├── SettingsModal.tsx      # App settings modal
 │   └── ThemedText/View.tsx    # Themed components
 ├── constants/
-│   ├── familyData.ts          # Family member definitions
+│   ├── familyData.ts          # Family member defaults and avatars
 │   └── theme.ts               # Colors, spacing, typography
 ├── context/
-│   └── FamilyContext.tsx      # Current family member state
+│   └── FamilyContext.tsx      # Family member state (fetches from API)
 ├── navigation/
 │   ├── RootStackNavigator.tsx # Root navigation (Family Select, Main, GoalDetail)
 │   ├── MainTabNavigator.tsx   # Bottom tabs (Dashboard, Schedule, Goals, Profile)
 │   └── *StackNavigator.tsx    # Stack navigators for each tab
 └── screens/
     ├── FamilySelectionScreen.tsx  # Initial member selection
-    ├── DashboardScreen.tsx        # Today's tasks and goal progress
-    ├── ScheduleScreen.tsx         # Weekly schedule by day
-    ├── GoalsScreen.tsx            # All goals with filters
-    ├── GoalDetailScreen.tsx       # Goal milestones (modal)
-    └── ProfileScreen.tsx          # Member info and settings
+    ├── DashboardScreen.tsx        # Today's date, schedule events, goal progress
+    ├── ScheduleScreen.tsx         # Weekly schedule by day with CRUD
+    ├── GoalsScreen.tsx            # All goals with filters and long-press delete
+    ├── GoalDetailScreen.tsx       # Goal details, milestones, add milestone input
+    └── ProfileScreen.tsx          # Member profile, family management, settings
 ```
 
 ### Backend Structure (server/)
 ```
 server/
 ├── index.ts       # Express server with CORS, body parsing
-├── routes.ts      # API route registration
+├── routes.ts      # API route registration (family, goals, schedule, settings)
 └── storage.ts     # In-memory storage implementation
 ```
+
+### API Endpoints
+- **Family Members**: GET/POST /api/family-members, PUT/DELETE /api/family-members/:id
+- **Goals**: GET /api/goals/:memberId, POST /api/goals, PUT/DELETE /api/goals/:goalId
+- **Goal Detail**: GET /api/goals/detail/:goalId
+- **Milestones**: POST /api/goals/:goalId/milestones, PATCH/DELETE milestones/:milestoneId
+- **Schedule**: GET /api/schedule/:memberId, POST /api/schedule, PUT/DELETE /api/schedule/:eventId
+- **Settings**: GET/PATCH /api/settings/:memberId
 
 ### Key Design Decisions
 1. **Family Member Colors**: Each member has a signature color used throughout the app
    - Mom: #D97757 (terracotta)
    - Dad: #5B8A72 (sage green)
-   - Son: #6B9BD1 (sky blue)
-   - Daughter: #C77EB5 (orchid)
+   - Son (Alex): #6B9BD1 (sky blue)
+   - Daughter (Emma): #C77EB5 (orchid)
 
 2. **Navigation Flow**: Family selection → Main tabs (Dashboard, Schedule, Goals, Profile)
 
-3. **State Management**: React Context for current family member, local state for tasks/goals
+3. **State Management**: 
+   - FamilyContext fetches members from API with React Query
+   - Local state for UI interactions (completed tasks, form inputs)
+   - Cache invalidation ensures real-time updates after mutations
+
+4. **Date Tracking**:
+   - Goals include createdAt and targetDate fields
+   - Milestones include completedDate when toggled complete
+   - Dashboard displays current date formatted with day of week
 
 ## Recent Changes
-- January 2026: Initial MVP implementation with all core screens and components
+- January 2026: Added family member CRUD operations (add/edit/delete via modal)
+- January 2026: Dashboard now displays real-time schedule events for today
+- January 2026: Added milestone creation directly from goal detail screen
+- January 2026: Implemented date tracking throughout (goal dates, milestone completion dates)
+- January 2026: FamilyContext now fetches from API instead of static data
 
 ## User Preferences
 - Family-friendly, warm design aesthetic
 - Age-appropriate content for children (13 and 11 years old)
 - Focus on financial security and health/wellness goals
+- Light/dark theme support with persistent preference
 
 ## Running the App
 - Frontend: `npm run expo:dev` (port 8081)
