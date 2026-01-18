@@ -20,7 +20,8 @@ import { useFamily } from "@/context/FamilyContext";
 import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { FamilyMember } from "@/constants/familyData";
-import { apiRequest } from "@/lib/query-client";
+import { apiRequest, getFamilyCode } from "@/lib/query-client";
+import { useFamilyCode } from "@/context/FamilyCodeContext";
 
 const { width } = Dimensions.get("window");
 const CARD_GAP = Spacing.md;
@@ -33,6 +34,7 @@ export default function ProfileScreen() {
   const tabBarHeight = useBottomTabBarHeight();
   const { theme, mode, setMode } = useTheme();
   const { currentMember, allMembers, setCurrentMemberId } = useFamily();
+  const { familyCode, clearFamilyCode } = useFamilyCode();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const queryClient = useQueryClient();
   const [settingsModal, setSettingsModal] = useState<SettingsType | null>(null);
@@ -132,6 +134,11 @@ export default function ProfileScreen() {
         routes: [{ name: "FamilySelection" }],
       })
     );
+  };
+
+  const handleChangeFamily = async () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    await clearFamilyCode();
   };
 
   const handleSettingsPress = (type: SettingsType) => {
@@ -276,6 +283,29 @@ export default function ProfileScreen() {
         </Animated.View>
 
         <Animated.View entering={FadeInDown.delay(400).springify()} style={styles.section}>
+          <View style={[styles.familyCodeCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
+            <View style={styles.familyCodeInfo}>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                Family Code
+              </ThemedText>
+              <ThemedText type="h4" style={{ color: memberColor }}>
+                {familyCode}
+              </ThemedText>
+            </View>
+            <Pressable
+              onPress={handleChangeFamily}
+              style={[styles.changeFamilyButton, { borderColor: theme.border }]}
+              testID="change-family-button"
+            >
+              <Feather name="users" size={16} color={theme.textSecondary} />
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                Change
+              </ThemedText>
+            </Pressable>
+          </View>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.delay(500).springify()} style={styles.section}>
           <Pressable
             onPress={handleLogout}
             style={({ pressed }) => [
@@ -428,5 +458,25 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
     gap: Spacing.sm,
+  },
+  familyCodeCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+  },
+  familyCodeInfo: {
+    gap: Spacing.xs,
+  },
+  changeFamilyButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
   },
 });
