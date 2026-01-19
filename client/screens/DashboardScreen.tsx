@@ -202,13 +202,111 @@ export default function DashboardScreen() {
     </Animated.View>
   );
 
+  const renderWeeklyProgress = () => {
+    const WEEK_DAYS = ["M", "T", "W", "T", "F", "S", "S"];
+    const todayIdx = getTodayDayIndex();
+    
+    const totalGoalProgress = goals.length > 0
+      ? goals.reduce((sum, g) => sum + (g.target > 0 ? (g.progress / g.target) * 100 : 0), 0) / goals.length
+      : 0;
+    
+    const weekEventCounts = WEEK_DAYS.map((_, idx) => 
+      allEvents.filter((e) => e.day === idx).length
+    );
+    const maxEvents = Math.max(...weekEventCounts, 1);
+    
+    return (
+      <Animated.View entering={FadeInDown.delay(250).springify()} style={styles.section}>
+        <SectionHeader title="Weekly Overview" />
+        <View style={[styles.weeklyCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
+          <View style={styles.weeklyHeader}>
+            <View>
+              <ThemedText type="h4" style={{ color: theme.text }}>
+                {Math.round(totalGoalProgress)}%
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                Overall goal progress
+              </ThemedText>
+            </View>
+            <View style={[styles.weeklyBadge, { backgroundColor: memberColor + "15" }]}>
+              <Feather name="trending-up" size={14} color={memberColor} />
+              <ThemedText type="small" style={{ color: memberColor, fontWeight: "500" }}>
+                {goals.length} active goals
+              </ThemedText>
+            </View>
+          </View>
+          
+          <View style={styles.weekChart}>
+            {WEEK_DAYS.map((day, idx) => {
+              const isToday = idx === todayIdx;
+              const eventsForDay = weekEventCounts[idx];
+              const barHeight = (eventsForDay / maxEvents) * 40 + 8;
+              
+              return (
+                <View key={idx} style={styles.weekDayColumn}>
+                  <View 
+                    style={[
+                      styles.weekBar,
+                      { 
+                        height: barHeight,
+                        backgroundColor: isToday ? memberColor : memberColor + "40",
+                      }
+                    ]}
+                  />
+                  <ThemedText 
+                    type="small" 
+                    style={{ 
+                      color: isToday ? memberColor : theme.textSecondary, 
+                      fontWeight: isToday ? "700" : "400" 
+                    }}
+                  >
+                    {day}
+                  </ThemedText>
+                </View>
+              );
+            })}
+          </View>
+          
+          <View style={styles.weeklyFooter}>
+            <View style={styles.weeklyStatItem}>
+              <ThemedText type="h4" style={{ color: memberColor }}>
+                {allEvents.length}
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                Total events
+              </ThemedText>
+            </View>
+            <View style={[styles.weeklyDivider, { backgroundColor: theme.border }]} />
+            <View style={styles.weeklyStatItem}>
+              <ThemedText type="h4" style={{ color: memberColor }}>
+                {todayEvents.length}
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                Today
+              </ThemedText>
+            </View>
+            <View style={[styles.weeklyDivider, { backgroundColor: theme.border }]} />
+            <View style={styles.weeklyStatItem}>
+              <ThemedText type="h4" style={{ color: memberColor }}>
+                {completedCount}
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                Done
+              </ThemedText>
+            </View>
+          </View>
+        </View>
+      </Animated.View>
+    );
+  };
+
   const renderGoals = () => (
-    <Animated.View entering={FadeInDown.delay(300).springify()} style={styles.section}>
+    <Animated.View entering={FadeInDown.delay(350).springify()} style={styles.section}>
       <SectionHeader title="Goal Progress" />
       {goals.length > 0 ? (
         <View style={styles.goalList}>
           {goals.slice(0, 2).map((goal, index) => (
-            <Animated.View key={goal.id} entering={FadeInDown.delay(350 + index * 50).springify()}>
+            <Animated.View key={goal.id} entering={FadeInDown.delay(400 + index * 50).springify()}>
               <GoalCard goal={goal} memberColor={memberColor} onPress={handleGoalPress} />
             </Animated.View>
           ))}
@@ -220,6 +318,7 @@ export default function DashboardScreen() {
   const sections = [
     { key: "header", render: renderHeader },
     { key: "tasks", render: renderTasks },
+    { key: "weekly", render: renderWeeklyProgress },
     { key: "goals", render: renderGoals },
   ];
 
@@ -322,5 +421,57 @@ const styles = StyleSheet.create({
   },
   goalList: {
     gap: Spacing.md,
+  },
+  weeklyCard: {
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.xl,
+    borderWidth: 1,
+    gap: Spacing.lg,
+    ...Shadows.md,
+  },
+  weeklyHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+  },
+  weeklyBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderRadius: BorderRadius.full,
+  },
+  weekChart: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-end",
+    paddingVertical: Spacing.md,
+  },
+  weekDayColumn: {
+    alignItems: "center",
+    gap: Spacing.xs,
+    flex: 1,
+  },
+  weekBar: {
+    width: 8,
+    borderRadius: 4,
+    minHeight: 8,
+  },
+  weeklyFooter: {
+    flexDirection: "row",
+    justifyContent: "space-around",
+    alignItems: "center",
+    paddingTop: Spacing.md,
+    borderTopWidth: 1,
+    borderTopColor: "transparent",
+  },
+  weeklyStatItem: {
+    alignItems: "center",
+    gap: 2,
+  },
+  weeklyDivider: {
+    width: 1,
+    height: 32,
   },
 });
