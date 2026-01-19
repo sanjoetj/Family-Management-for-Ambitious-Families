@@ -118,6 +118,9 @@ Tables:
 - January 2026: **Goal Management** - Delete goals and edit/delete milestones from goal detail screen
 - January 2026: **Weekly Overview** - Dashboard now shows weekly activity chart with goal progress and event statistics
 - January 2026: Schedule events respond to single tap (fixed gesture handling)
+- January 2026: **Bug Fixes** - Fixed recurring events not persisting to database (server now saves recurrence field)
+- January 2026: **Bug Fixes** - Fixed UI not updating after milestone toggle (using refetchQueries for immediate updates)
+- January 2026: **Bug Fixes** - Added DELETE endpoint for milestones with automatic goal progress recalculation
 
 ## User Preferences
 - Family-friendly, warm design aesthetic
