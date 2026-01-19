@@ -121,6 +121,7 @@ Tables:
 - January 2026: **Bug Fixes** - Fixed recurring events not persisting to database (server now saves recurrence field)
 - January 2026: **Bug Fixes** - Fixed UI not updating after milestone toggle (using refetchQueries for immediate updates)
 - January 2026: **Bug Fixes** - Added DELETE endpoint for milestones with automatic goal progress recalculation
+- January 2026: **Recurring Events Display** - Added shouldEventShowOnDay() function to display recurring events on appropriate days (daily=all days, weekdays=Mon-Fri, weekly=same day)
 
 ## User Preferences
 - Family-friendly, warm design aesthetic

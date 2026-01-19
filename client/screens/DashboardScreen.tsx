@@ -36,6 +36,24 @@ function getTodayDayIndex(): number {
   return day === 0 ? 6 : day - 1;
 }
 
+const WEEKDAY_INDICES = [0, 1, 2, 3, 4]; // Mon-Fri
+
+function shouldEventShowOnDay(event: ScheduleEventData, targetDay: number): boolean {
+  const recurrence = event.recurrence || "none";
+  
+  switch (recurrence) {
+    case "daily":
+      return true;
+    case "weekly":
+      return event.day === targetDay;
+    case "weekdays":
+      return WEEKDAY_INDICES.includes(targetDay);
+    case "none":
+    default:
+      return event.day === targetDay;
+  }
+}
+
 export default function DashboardScreen() {
   const insets = useSafeAreaInsets();
   const headerHeight = useHeaderHeight();
@@ -59,7 +77,7 @@ export default function DashboardScreen() {
   });
 
   const todayIndex = getTodayDayIndex();
-  const todayEvents = allEvents.filter((e) => e.day === todayIndex);
+  const todayEvents = allEvents.filter((e) => shouldEventShowOnDay(e, todayIndex));
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);

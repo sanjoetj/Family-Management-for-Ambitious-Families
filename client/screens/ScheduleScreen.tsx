@@ -19,10 +19,27 @@ import { apiRequest } from "@/lib/query-client";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const FULL_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const WEEKDAY_INDICES = [0, 1, 2, 3, 4]; // Mon-Fri
 
 function getTodayDayIndex(): number {
   const day = new Date().getDay();
   return day === 0 ? 6 : day - 1;
+}
+
+function shouldEventShowOnDay(event: ScheduleEventData, targetDay: number): boolean {
+  const recurrence = event.recurrence || "none";
+  
+  switch (recurrence) {
+    case "daily":
+      return true;
+    case "weekly":
+      return event.day === targetDay;
+    case "weekdays":
+      return WEEKDAY_INDICES.includes(targetDay);
+    case "none":
+    default:
+      return event.day === targetDay;
+  }
 }
 
 function getDateForDayIndex(dayIndex: number): string {
@@ -58,7 +75,7 @@ export default function ScheduleScreen() {
     enabled: !!currentMember,
   });
 
-  const dayEvents = allEvents.filter((e) => e.day === selectedDay);
+  const dayEvents = allEvents.filter((e) => shouldEventShowOnDay(e, selectedDay));
 
   const createEventMutation = useMutation({
     mutationFn: async (event: Omit<ScheduleEventData, "id" | "memberId">) => {
@@ -156,7 +173,7 @@ export default function ScheduleScreen() {
         >
           {DAYS.map((day, index) => {
             const isSelected = index === selectedDay;
-            const hasEvents = allEvents.some((e) => e.day === index);
+            const hasEvents = allEvents.some((e) => shouldEventShowOnDay(e, index));
             return (
               <Pressable
                 key={day}
