@@ -58,9 +58,9 @@ export default function GoalDetailScreen({ route }: Props) {
     mutationFn: async ({ milestoneId, completed }: { milestoneId: string; completed: boolean }) => {
       return apiRequest("PATCH", `/api/goals/${goalId}/milestones/${milestoneId}`, { completed });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/goals/detail", goalId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/goals", currentMember?.id] });
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: ["/api/goals/detail", goalId] });
+      await queryClient.refetchQueries({ queryKey: ["/api/goals", currentMember?.id] });
     },
   });
 
@@ -68,9 +68,9 @@ export default function GoalDetailScreen({ route }: Props) {
     mutationFn: async (title: string) => {
       return apiRequest("POST", `/api/goals/${goalId}/milestones`, { title });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/goals/detail", goalId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/goals", currentMember?.id] });
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: ["/api/goals/detail", goalId] });
+      await queryClient.refetchQueries({ queryKey: ["/api/goals", currentMember?.id] });
       setNewMilestoneTitle("");
       setShowAddMilestone(false);
     },
@@ -80,8 +80,8 @@ export default function GoalDetailScreen({ route }: Props) {
     mutationFn: async () => {
       return apiRequest("DELETE", `/api/goals/${goalId}`);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/goals", currentMember?.id] });
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: ["/api/goals", currentMember?.id] });
       navigation.goBack();
     },
   });
@@ -90,9 +90,9 @@ export default function GoalDetailScreen({ route }: Props) {
     mutationFn: async (milestoneId: string) => {
       return apiRequest("DELETE", `/api/goals/${goalId}/milestones/${milestoneId}`);
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/goals/detail", goalId] });
-      queryClient.invalidateQueries({ queryKey: ["/api/goals", currentMember?.id] });
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: ["/api/goals/detail", goalId] });
+      await queryClient.refetchQueries({ queryKey: ["/api/goals", currentMember?.id] });
     },
   });
 
@@ -100,8 +100,8 @@ export default function GoalDetailScreen({ route }: Props) {
     mutationFn: async ({ milestoneId, title }: { milestoneId: string; title: string }) => {
       return apiRequest("PATCH", `/api/goals/${goalId}/milestones/${milestoneId}`, { title });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/goals/detail", goalId] });
+    onSuccess: async () => {
+      await queryClient.refetchQueries({ queryKey: ["/api/goals/detail", goalId] });
       setEditingMilestone(null);
       setEditMilestoneTitle("");
     },
