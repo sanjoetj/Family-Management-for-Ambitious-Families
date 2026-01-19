@@ -367,14 +367,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/goals/:goalId/milestones/:milestoneId", async (req, res) => {
     const { goalId, milestoneId } = req.params;
-    const { completed } = req.body;
+    const { completed, title } = req.body;
     
     try {
+      const updates: any = {};
+      if (title !== undefined) updates.title = title;
+      if (completed !== undefined) {
+        updates.completed = completed;
+        updates.completedDate = completed ? new Date() : null;
+      }
+      
       const [updatedMilestone] = await db.update(milestones)
-        .set({
-          completed,
-          completedDate: completed ? new Date() : null,
-        })
+        .set(updates)
         .where(eq(milestones.id, milestoneId))
         .returning();
       
@@ -393,12 +397,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ error: "Goal not found" });
       }
       
-      // Update goal progress
-      const newProgress = totalMilestones > 0 ? Math.round((completedCount / totalMilestones) * goal.target) : 0;
-      const [updatedGoal] = await db.update(goals)
-        .set({ progress: newProgress })
-        .where(eq(goals.id, goalId))
-        .returning();
+      // Update goal progress if completion status changed
+      if (completed !== undefined) {
+        const newProgress = totalMilestones > 0 ? Math.round((completedCount / totalMilestones) * goal.target) : 0;
+        await db.update(goals)
+          .set({ progress: newProgress })
+          .where(eq(goals.id, goalId));
+      }
+      
+      // Get updated goal
+      const [updatedGoal] = await db.select().from(goals).where(eq(goals.id, goalId));
       
       res.json({
         milestone: {
@@ -420,15 +428,41 @@ export async function registerRoutes(app: Express): Promise<Server> {
           targetDate: updatedGoal!.targetDate?.toISOString().split("T")[0],
           milestones: allMilestones.map(m => ({
             id: m.id,
-            title: m.title,
-            completed: m.id === milestoneId ? completed : m.completed,
-            completedDate: m.id === milestoneId && completed ? new Date().toISOString() : m.completedDate?.toISOString(),
+            title: m.id === milestoneId ? updatedMilestone.title : m.title,
+            completed: m.id === milestoneId ? updatedMilestone.completed : m.completed,
+            completedDate: m.id === milestoneId ? updatedMilestone.completedDate?.toISOString() : m.completedDate?.toISOString(),
           })),
         },
       });
     } catch (error) {
       console.error("Error updating milestone:", error);
       res.status(500).json({ error: "Failed to update milestone" });
+    }
+  });
+
+  app.delete("/api/goals/:goalId/milestones/:milestoneId", async (req, res) => {
+    const { goalId, milestoneId } = req.params;
+    
+    try {
+      await db.delete(milestones).where(eq(milestones.id, milestoneId));
+      
+      // Recalculate goal progress after deletion
+      const remainingMilestones = await db.select().from(milestones).where(eq(milestones.goalId, goalId));
+      const completedCount = remainingMilestones.filter(m => m.completed).length;
+      const totalMilestones = remainingMilestones.length;
+      
+      const [goal] = await db.select().from(goals).where(eq(goals.id, goalId));
+      if (goal) {
+        const newProgress = totalMilestones > 0 ? Math.round((completedCount / totalMilestones) * goal.target) : 0;
+        await db.update(goals)
+          .set({ progress: newProgress })
+          .where(eq(goals.id, goalId));
+      }
+      
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting milestone:", error);
+      res.status(500).json({ error: "Failed to delete milestone" });
     }
   });
 
@@ -473,6 +507,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         category: e.category || "default",
         memberId: e.memberId,
         day: parseInt(e.day) || 0,
+        recurrence: e.recurrence || "none",
       })));
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch schedule" });
@@ -485,7 +520,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(400).json({ error: "Family code header required" });
     }
     
-    const { title, startTime, endTime, category, memberId, day } = req.body;
+    const { title, startTime, endTime, category, memberId, day, recurrence } = req.body;
     
     try {
       const [newEvent] = await db.insert(scheduleEvents).values({
@@ -495,6 +530,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         day: String(day),
         time: `${startTime}-${endTime}`,
         category,
+        recurrence: recurrence || "none",
       }).returning();
       
       res.status(201).json({
@@ -505,6 +541,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         category: newEvent.category,
         memberId: newEvent.memberId,
         day,
+        recurrence: newEvent.recurrence,
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to create event" });
@@ -513,7 +550,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/schedule/:eventId", async (req, res) => {
     const { eventId } = req.params;
-    const { title, startTime, endTime, category, day } = req.body;
+    const { title, startTime, endTime, category, day, recurrence } = req.body;
     
     try {
       const updates: any = {};
@@ -521,6 +558,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (startTime !== undefined && endTime !== undefined) updates.time = `${startTime}-${endTime}`;
       if (category !== undefined) updates.category = category;
       if (day !== undefined) updates.day = String(day);
+      if (recurrence !== undefined) updates.recurrence = recurrence;
       
       const [updated] = await db.update(scheduleEvents)
         .set(updates)
@@ -540,6 +578,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         category: updated.category,
         memberId: updated.memberId,
         day: parseInt(updated.day) || 0,
+        recurrence: updated.recurrence,
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to update event" });
