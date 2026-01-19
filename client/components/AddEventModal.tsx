@@ -17,6 +17,12 @@ const CATEGORIES = [
   { key: "financial", label: "Financial", icon: "dollar-sign" },
   { key: "personal", label: "Personal", icon: "star" },
 ];
+const RECURRENCE_OPTIONS = [
+  { key: "none", label: "No repeat", icon: "x" },
+  { key: "daily", label: "Daily", icon: "repeat" },
+  { key: "weekly", label: "Weekly", icon: "calendar" },
+  { key: "weekdays", label: "Weekdays", icon: "briefcase" },
+];
 
 interface EventData {
   id?: string;
@@ -25,6 +31,7 @@ interface EventData {
   endTime: string;
   category: string;
   day: number;
+  recurrence?: string;
 }
 
 interface Props {
@@ -53,6 +60,7 @@ export function AddEventModal({
   const [endTime, setEndTime] = useState("10:00");
   const [category, setCategory] = useState("personal");
   const [day, setDay] = useState(selectedDay);
+  const [recurrence, setRecurrence] = useState("none");
 
   useEffect(() => {
     if (initialData) {
@@ -61,12 +69,14 @@ export function AddEventModal({
       setEndTime(initialData.endTime);
       setCategory(initialData.category);
       setDay(initialData.day);
+      setRecurrence(initialData.recurrence || "none");
     } else {
       setTitle("");
       setStartTime("9:00");
       setEndTime("10:00");
       setCategory("personal");
       setDay(selectedDay);
+      setRecurrence("none");
     }
   }, [initialData, selectedDay, visible]);
 
@@ -80,6 +90,7 @@ export function AddEventModal({
       endTime,
       category,
       day,
+      recurrence,
     });
     onClose();
   };
@@ -237,6 +248,39 @@ export function AddEventModal({
                       style={{ color: category === cat.key ? memberColor : theme.text }}
                     >
                       {cat.label}
+                    </ThemedText>
+                  </Pressable>
+                ))}
+              </View>
+            </View>
+
+            <View style={styles.section}>
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs }}>
+                Repeat
+              </ThemedText>
+              <View style={styles.categoryGrid}>
+                {RECURRENCE_OPTIONS.map((opt) => (
+                  <Pressable
+                    key={opt.key}
+                    onPress={() => setRecurrence(opt.key)}
+                    style={[
+                      styles.categoryChip,
+                      {
+                        backgroundColor: recurrence === opt.key ? memberColor + "20" : theme.backgroundDefault,
+                        borderColor: recurrence === opt.key ? memberColor : theme.border,
+                      },
+                    ]}
+                  >
+                    <Feather
+                      name={opt.icon as any}
+                      size={16}
+                      color={recurrence === opt.key ? memberColor : theme.textSecondary}
+                    />
+                    <ThemedText
+                      type="small"
+                      style={{ color: recurrence === opt.key ? memberColor : theme.text }}
+                    >
+                      {opt.label}
                     </ThemedText>
                   </Pressable>
                 ))}

@@ -117,6 +117,7 @@ export default function ScheduleScreen() {
     endTime: string;
     category: string;
     day: number;
+    recurrence?: string;
   }) => {
     if (eventData.id) {
       updateEventMutation.mutate({
@@ -126,6 +127,7 @@ export default function ScheduleScreen() {
         endTime: eventData.endTime,
         category: eventData.category,
         day: eventData.day,
+        recurrence: eventData.recurrence || "none",
       });
     } else {
       createEventMutation.mutate({
@@ -134,6 +136,7 @@ export default function ScheduleScreen() {
         endTime: eventData.endTime,
         category: eventData.category,
         day: eventData.day,
+        recurrence: eventData.recurrence || "none",
       });
     }
   };

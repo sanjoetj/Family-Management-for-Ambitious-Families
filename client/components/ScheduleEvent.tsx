@@ -23,6 +23,7 @@ export interface ScheduleEventData {
   memberId: string;
   day: number;
   date?: string;
+  recurrence?: string;
 }
 
 interface ScheduleEventProps {
@@ -95,6 +96,11 @@ export function ScheduleEvent({ event, memberColor, onPress }: ScheduleEventProp
         <ThemedText type="small" style={{ color: memberColor, fontWeight: "600" }}>
           {event.startTime} - {event.endTime}
         </ThemedText>
+        {event.recurrence && event.recurrence !== "none" ? (
+          <View style={[styles.recurrenceBadge, { backgroundColor: memberColor + "20" }]}>
+            <Feather name="repeat" size={10} color={memberColor} />
+          </View>
+        ) : null}
       </View>
       <ThemedText type="body" style={{ color: theme.text, fontWeight: "500" }}>
         {event.title}
@@ -114,5 +120,12 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
+  },
+  recurrenceBadge: {
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });
