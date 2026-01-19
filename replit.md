@@ -114,6 +114,10 @@ Tables:
 - January 2026: Milestone creation during goal setup with numbered display
 - January 2026: Unit badge displayed on goal detail milestones section
 - January 2026: Milestone completion now automatically updates goal progress (calculated as completedMilestones/totalMilestones * target)
+- January 2026: **Recurring Events** - Added recurrence options (none, daily, weekly, weekdays) for schedule events
+- January 2026: **Goal Management** - Delete goals and edit/delete milestones from goal detail screen
+- January 2026: **Weekly Overview** - Dashboard now shows weekly activity chart with goal progress and event statistics
+- January 2026: Schedule events respond to single tap (fixed gesture handling)
 
 ## User Preferences
 - Family-friendly, warm design aesthetic
