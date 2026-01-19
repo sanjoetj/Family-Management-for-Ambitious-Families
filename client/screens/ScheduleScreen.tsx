@@ -232,9 +232,7 @@ export default function ScheduleScreen() {
                 key={event.id}
                 entering={FadeInDown.delay(100 + index * 50).springify()}
               >
-                <Pressable onPress={() => handleEditEvent(event)}>
-                  <ScheduleEvent event={event} memberColor={memberColor} />
-                </Pressable>
+                <ScheduleEvent event={event} memberColor={memberColor} onPress={handleEditEvent} />
               </Animated.View>
             ))}
           </View>

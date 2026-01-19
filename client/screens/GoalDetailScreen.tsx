@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { StyleSheet, View, ScrollView, Pressable, ActivityIndicator, TextInput } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
-import { RouteProp } from "@react-navigation/native";
+import { RouteProp, useNavigation } from "@react-navigation/native";
+import { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -21,6 +22,13 @@ interface Props {
   route: RouteProp<RootStackParamList, "GoalDetail">;
 }
 
+interface Milestone {
+  id: string;
+  title: string;
+  completed: boolean;
+  completedDate?: string;
+}
+
 function formatDate(dateString?: string): string {
   if (!dateString) return "";
   const date = new Date(dateString);
@@ -33,9 +41,12 @@ export default function GoalDetailScreen({ route }: Props) {
   const headerHeight = useHeaderHeight();
   const { theme } = useTheme();
   const { currentMember } = useFamily();
+  const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const queryClient = useQueryClient();
   const [newMilestoneTitle, setNewMilestoneTitle] = useState("");
   const [showAddMilestone, setShowAddMilestone] = useState(false);
+  const [editingMilestone, setEditingMilestone] = useState<Milestone | null>(null);
+  const [editMilestoneTitle, setEditMilestoneTitle] = useState("");
 
   const memberColor = currentMember?.color || "#7A6F9B";
 
@@ -65,6 +76,37 @@ export default function GoalDetailScreen({ route }: Props) {
     },
   });
 
+  const deleteGoalMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("DELETE", `/api/goals/${goalId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/goals", currentMember?.id] });
+      navigation.goBack();
+    },
+  });
+
+  const deleteMilestoneMutation = useMutation({
+    mutationFn: async (milestoneId: string) => {
+      return apiRequest("DELETE", `/api/goals/${goalId}/milestones/${milestoneId}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/goals/detail", goalId] });
+      queryClient.invalidateQueries({ queryKey: ["/api/goals", currentMember?.id] });
+    },
+  });
+
+  const updateMilestoneMutation = useMutation({
+    mutationFn: async ({ milestoneId, title }: { milestoneId: string; title: string }) => {
+      return apiRequest("PATCH", `/api/goals/${goalId}/milestones/${milestoneId}`, { title });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/goals/detail", goalId] });
+      setEditingMilestone(null);
+      setEditMilestoneTitle("");
+    },
+  });
+
   const handleToggleMilestone = (milestoneId: string, currentlyCompleted: boolean) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     toggleMilestoneMutation.mutate({ milestoneId, completed: !currentlyCompleted });
@@ -74,6 +116,28 @@ export default function GoalDetailScreen({ route }: Props) {
     if (!newMilestoneTitle.trim()) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     addMilestoneMutation.mutate(newMilestoneTitle.trim());
+  };
+
+  const handleDeleteGoal = () => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    deleteGoalMutation.mutate();
+  };
+
+  const handleEditMilestone = (milestone: Milestone) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setEditingMilestone(milestone);
+    setEditMilestoneTitle(milestone.title);
+  };
+
+  const handleSaveEditMilestone = () => {
+    if (!editMilestoneTitle.trim() || !editingMilestone) return;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    updateMilestoneMutation.mutate({ milestoneId: editingMilestone.id, title: editMilestoneTitle.trim() });
+  };
+
+  const handleDeleteMilestone = (milestoneId: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Heavy);
+    deleteMilestoneMutation.mutate(milestoneId);
   };
 
   if (isLoading) {
@@ -221,52 +285,106 @@ export default function GoalDetailScreen({ route }: Props) {
               key={milestone.id}
               entering={FadeInDown.delay(350 + index * 50).springify()}
             >
-              <Pressable
-                onPress={() => handleToggleMilestone(milestone.id, milestone.completed)}
-                style={({ pressed }) => [
-                  styles.milestoneItem,
-                  {
-                    backgroundColor: theme.backgroundDefault,
-                    borderColor: theme.border,
-                    opacity: pressed ? 0.8 : 1,
-                  },
-                ]}
-                testID={`milestone-${milestone.id}`}
-              >
+              {editingMilestone?.id === milestone.id ? (
+                <View style={[styles.addMilestoneRow, { backgroundColor: theme.backgroundDefault, borderColor: memberColor }]}>
+                  <TextInput
+                    value={editMilestoneTitle}
+                    onChangeText={setEditMilestoneTitle}
+                    placeholder="Edit milestone..."
+                    placeholderTextColor={theme.textSecondary}
+                    style={[styles.milestoneInput, { color: theme.text }]}
+                    autoFocus
+                  />
+                  <Pressable
+                    onPress={() => {
+                      setEditingMilestone(null);
+                      setEditMilestoneTitle("");
+                    }}
+                    style={[styles.iconButton, { backgroundColor: theme.border }]}
+                  >
+                    <Feather name="x" size={16} color={theme.textSecondary} />
+                  </Pressable>
+                  <Pressable
+                    onPress={handleSaveEditMilestone}
+                    disabled={!editMilestoneTitle.trim()}
+                    style={[styles.iconButton, { backgroundColor: editMilestoneTitle.trim() ? memberColor : theme.border }]}
+                  >
+                    <Feather name="check" size={16} color="#FFFFFF" />
+                  </Pressable>
+                </View>
+              ) : (
                 <View
                   style={[
-                    styles.milestoneCheckbox,
-                    {
-                      borderColor: milestone.completed ? memberColor : theme.border,
-                      backgroundColor: milestone.completed ? memberColor : "transparent",
-                    },
+                    styles.milestoneItem,
+                    { backgroundColor: theme.backgroundDefault, borderColor: theme.border },
                   ]}
                 >
-                  {milestone.completed ? (
-                    <Feather name="check" size={14} color="#FFFFFF" />
-                  ) : null}
-                </View>
-                <View style={styles.milestoneContent}>
-                  <ThemedText
-                    type="body"
-                    style={{
-                      color: theme.text,
-                      textDecorationLine: milestone.completed ? "line-through" : "none",
-                      opacity: milestone.completed ? 0.7 : 1,
-                    }}
+                  <Pressable
+                    onPress={() => handleToggleMilestone(milestone.id, milestone.completed)}
+                    style={[
+                      styles.milestoneCheckbox,
+                      {
+                        borderColor: milestone.completed ? memberColor : theme.border,
+                        backgroundColor: milestone.completed ? memberColor : "transparent",
+                      },
+                    ]}
+                    testID={`milestone-checkbox-${milestone.id}`}
                   >
-                    {milestone.title}
-                  </ThemedText>
-                  {milestone.completed && milestone.completedDate ? (
-                    <ThemedText type="small" style={{ color: theme.textSecondary }}>
-                      Completed {formatDate(milestone.completedDate)}
+                    {milestone.completed ? (
+                      <Feather name="check" size={14} color="#FFFFFF" />
+                    ) : null}
+                  </Pressable>
+                  <View style={styles.milestoneContent}>
+                    <ThemedText
+                      type="body"
+                      style={{
+                        color: theme.text,
+                        textDecorationLine: milestone.completed ? "line-through" : "none",
+                        opacity: milestone.completed ? 0.7 : 1,
+                      }}
+                    >
+                      {milestone.title}
                     </ThemedText>
-                  ) : null}
+                    {milestone.completed && milestone.completedDate ? (
+                      <ThemedText type="small" style={{ color: theme.textSecondary }}>
+                        Completed {formatDate(milestone.completedDate)}
+                      </ThemedText>
+                    ) : null}
+                  </View>
+                  <View style={styles.milestoneActions}>
+                    <Pressable
+                      onPress={() => handleEditMilestone(milestone)}
+                      style={styles.milestoneActionButton}
+                      testID={`edit-milestone-${milestone.id}`}
+                    >
+                      <Feather name="edit-2" size={14} color={theme.textSecondary} />
+                    </Pressable>
+                    <Pressable
+                      onPress={() => handleDeleteMilestone(milestone.id)}
+                      style={styles.milestoneActionButton}
+                      testID={`delete-milestone-${milestone.id}`}
+                    >
+                      <Feather name="trash-2" size={14} color={theme.error} />
+                    </Pressable>
+                  </View>
                 </View>
-              </Pressable>
+              )}
             </Animated.View>
           ))}
         </View>
+      </Animated.View>
+
+      <Animated.View entering={FadeInDown.delay(400).springify()} style={styles.deleteSection}>
+        <Pressable
+          onPress={handleDeleteGoal}
+          style={[styles.deleteButton, { borderColor: theme.error }]}
+          testID="delete-goal-button"
+        >
+          <Feather name="trash-2" size={18} color={theme.error} />
+          <ThemedText type="body" style={{ color: theme.error, fontWeight: "500" }}>
+            Delete Goal
+          </ThemedText>
+        </Pressable>
       </Animated.View>
     </ScrollView>
   );
@@ -395,5 +513,31 @@ const styles = StyleSheet.create({
   milestoneContent: {
     flex: 1,
     gap: 2,
+  },
+  milestoneActions: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  milestoneActionButton: {
+    padding: Spacing.xs,
+  },
+  iconButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  deleteSection: {
+    marginTop: Spacing.xl,
+  },
+  deleteButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+    padding: Spacing.lg,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
   },
 });
