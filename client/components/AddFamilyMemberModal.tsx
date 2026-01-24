@@ -4,13 +4,22 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import * as ImagePicker from "expo-image-picker";
+import * as FileSystem from "expo-file-system";
 import { Image } from "expo-image";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, FamilyColors } from "@/constants/theme";
 
-const ROLES = ["Parent", "Child", "Grandparent", "Other"];
+const ROLES = [
+  { key: "mom", label: "Mom", color: FamilyColors.mom, avatar: "avatar-mom" },
+  { key: "dad", label: "Dad", color: FamilyColors.dad, avatar: "avatar-dad" },
+  { key: "son", label: "Son", color: FamilyColors.son, avatar: "avatar-son" },
+  { key: "daughter", label: "Daughter", color: FamilyColors.daughter, avatar: "avatar-daughter" },
+  { key: "grandparent", label: "Grandparent", color: "#7A6F9B", avatar: "avatar-default" },
+  { key: "other", label: "Other", color: "#5B9A9A", avatar: "avatar-default" },
+];
+
 const COLORS = [
   { key: "terracotta", value: FamilyColors.mom, label: "Terracotta" },
   { key: "sage", value: FamilyColors.dad, label: "Sage" },
@@ -20,6 +29,10 @@ const COLORS = [
   { key: "teal", value: "#5B9A9A", label: "Teal" },
 ];
 
+function getRoleByLabel(label: string) {
+  return ROLES.find(r => r.label === label) || ROLES[5];
+}
+
 interface FamilyMemberData {
   id?: string;
   name: string;
@@ -27,6 +40,7 @@ interface FamilyMemberData {
   age?: number;
   color: string;
   avatarUri?: string;
+  avatarUrl?: string;
 }
 
 interface Props {
@@ -47,10 +61,11 @@ export function AddFamilyMemberModal({
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
   const [name, setName] = useState("");
-  const [role, setRole] = useState("Child");
+  const [role, setRole] = useState("Son");
   const [age, setAge] = useState("");
-  const [color, setColor] = useState(COLORS[4].value);
+  const [color, setColor] = useState(FamilyColors.son);
   const [avatarUri, setAvatarUri] = useState<string | undefined>(undefined);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (initialData) {
@@ -61,12 +76,18 @@ export function AddFamilyMemberModal({
       setAvatarUri(initialData.avatarUri);
     } else {
       setName("");
-      setRole("Child");
+      setRole("Son");
       setAge("");
-      setColor(COLORS[4].value);
+      setColor(FamilyColors.son);
       setAvatarUri(undefined);
     }
   }, [initialData, visible]);
+
+  const handleRoleChange = (newRole: string) => {
+    setRole(newRole);
+    const roleData = getRoleByLabel(newRole);
+    setColor(roleData.color);
+  };
 
   const handlePickImage = async () => {
     if (Platform.OS === "web") {
@@ -91,17 +112,35 @@ export function AddFamilyMemberModal({
     }
   };
 
-  const handleSave = () => {
-    if (!name.trim()) return;
+  const handleSave = async () => {
+    if (!name.trim() || isSaving) return;
+    setIsSaving(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    
+    let finalAvatarUri = avatarUri;
+    
+    if (avatarUri && avatarUri.startsWith("file://") && Platform.OS !== "web") {
+      try {
+        const base64 = await FileSystem.readAsStringAsync(avatarUri, {
+          encoding: "base64",
+        });
+        finalAvatarUri = `data:image/jpeg;base64,${base64}`;
+      } catch (error) {
+        console.log("Failed to convert image to base64:", error);
+      }
+    }
+    
+    const roleData = getRoleByLabel(role);
     onSave({
       id: initialData?.id,
       name: name.trim(),
       role,
       age: age ? Number(age) : undefined,
       color,
-      avatarUri,
+      avatarUri: finalAvatarUri,
+      avatarUrl: roleData.avatar,
     });
+    setIsSaving(false);
     onClose();
   };
 
@@ -206,21 +245,21 @@ export function AddFamilyMemberModal({
               <View style={styles.roleRow}>
                 {ROLES.map((r) => (
                   <Pressable
-                    key={r}
-                    onPress={() => setRole(r)}
+                    key={r.key}
+                    onPress={() => handleRoleChange(r.label)}
                     style={[
                       styles.roleChip,
                       {
-                        backgroundColor: role === r ? color + "20" : theme.backgroundDefault,
-                        borderColor: role === r ? color : theme.border,
+                        backgroundColor: role === r.label ? r.color + "20" : theme.backgroundDefault,
+                        borderColor: role === r.label ? r.color : theme.border,
                       },
                     ]}
                   >
                     <ThemedText
                       type="small"
-                      style={{ color: role === r ? color : theme.text }}
+                      style={{ color: role === r.label ? r.color : theme.text }}
                     >
-                      {r}
+                      {r.label}
                     </ThemedText>
                   </Pressable>
                 ))}

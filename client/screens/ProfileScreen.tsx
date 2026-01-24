@@ -58,7 +58,7 @@ export default function ProfileScreen() {
   });
 
   const createMemberMutation = useMutation({
-    mutationFn: async (member: { name: string; role: string; age?: number; color: string; avatarUri?: string }) => {
+    mutationFn: async (member: { name: string; role: string; age?: number; color: string; avatarUri?: string; avatarUrl?: string }) => {
       return apiRequest("POST", "/api/family-members", member);
     },
     onSuccess: () => {
@@ -67,7 +67,7 @@ export default function ProfileScreen() {
   });
 
   const updateMemberMutation = useMutation({
-    mutationFn: async ({ id, ...member }: { id: string; name: string; role: string; age?: number; color: string; avatarUri?: string }) => {
+    mutationFn: async ({ id, ...member }: { id: string; name: string; role: string; age?: number; color: string; avatarUri?: string; avatarUrl?: string }) => {
       return apiRequest("PUT", `/api/family-members/${id}`, member);
     },
     onSuccess: () => {
@@ -101,7 +101,7 @@ export default function ProfileScreen() {
     setMemberModalVisible(true);
   };
 
-  const handleSaveMember = (memberData: { id?: string; name: string; role: string; age?: number; color: string; avatarUri?: string }) => {
+  const handleSaveMember = (memberData: { id?: string; name: string; role: string; age?: number; color: string; avatarUri?: string; avatarUrl?: string }) => {
     if (memberData.id) {
       updateMemberMutation.mutate({
         id: memberData.id,
@@ -110,6 +110,7 @@ export default function ProfileScreen() {
         age: memberData.age,
         color: memberData.color,
         avatarUri: memberData.avatarUri,
+        avatarUrl: memberData.avatarUrl,
       });
     } else {
       createMemberMutation.mutate({
@@ -117,6 +118,7 @@ export default function ProfileScreen() {
         role: memberData.role,
         age: memberData.age,
         color: memberData.color,
+        avatarUrl: memberData.avatarUrl,
         avatarUri: memberData.avatarUri,
       });
     }
