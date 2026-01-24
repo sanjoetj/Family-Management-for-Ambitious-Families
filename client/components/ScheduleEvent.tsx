@@ -24,6 +24,7 @@ export interface ScheduleEventData {
   day: number;
   date?: string;
   recurrence?: string;
+  description?: string;
 }
 
 interface ScheduleEventProps {

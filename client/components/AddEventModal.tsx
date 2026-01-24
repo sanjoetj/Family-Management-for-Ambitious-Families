@@ -32,6 +32,7 @@ interface EventData {
   category: string;
   day: number;
   recurrence?: string;
+  description?: string;
 }
 
 interface Props {
@@ -61,6 +62,7 @@ export function AddEventModal({
   const [category, setCategory] = useState("personal");
   const [day, setDay] = useState(selectedDay);
   const [recurrence, setRecurrence] = useState("none");
+  const [description, setDescription] = useState("");
 
   useEffect(() => {
     if (initialData) {
@@ -70,6 +72,7 @@ export function AddEventModal({
       setCategory(initialData.category);
       setDay(initialData.day);
       setRecurrence(initialData.recurrence || "none");
+      setDescription(initialData.description || "");
     } else {
       setTitle("");
       setStartTime("9:00");
@@ -77,6 +80,7 @@ export function AddEventModal({
       setCategory("personal");
       setDay(selectedDay);
       setRecurrence("none");
+      setDescription("");
     }
   }, [initialData, selectedDay, visible]);
 
@@ -91,6 +95,7 @@ export function AddEventModal({
       category,
       day,
       recurrence,
+      description: description.trim() || undefined,
     });
     onClose();
   };
@@ -287,6 +292,26 @@ export function AddEventModal({
               </View>
             </View>
 
+            <View style={styles.section}>
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs }}>
+                Description (optional)
+              </ThemedText>
+              <TextInput
+                value={description}
+                onChangeText={setDescription}
+                placeholder="Add notes or details about this event..."
+                placeholderTextColor={theme.textSecondary}
+                multiline
+                numberOfLines={3}
+                textAlignVertical="top"
+                style={[
+                  styles.textArea,
+                  { backgroundColor: theme.backgroundDefault, borderColor: theme.border, color: theme.text },
+                ]}
+                testID="event-description-input"
+              />
+            </View>
+
             {initialData?.id && onDelete ? (
               <Pressable
                 onPress={handleDelete}
@@ -336,6 +361,14 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
     paddingHorizontal: Spacing.md,
+    fontSize: 16,
+  },
+  textArea: {
+    minHeight: 80,
+    borderRadius: BorderRadius.sm,
+    borderWidth: 1,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
     fontSize: 16,
   },
   row: {

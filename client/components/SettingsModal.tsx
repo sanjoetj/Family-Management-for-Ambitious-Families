@@ -1,5 +1,5 @@
 import React from "react";
-import { StyleSheet, View, Modal, Pressable, Switch } from "react-native";
+import { StyleSheet, View, Modal, Pressable, Switch, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -127,17 +127,71 @@ export function SettingsModal({
 
       case "privacy":
         return (
-          <View style={styles.infoSection}>
-            <View style={[styles.infoCard, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
-              <Feather name="shield" size={24} color={memberColor} />
-              <ThemedText type="body" style={{ color: theme.text, textAlign: "center", marginTop: Spacing.md }}>
-                Your data stays on your device
+          <ScrollView style={styles.privacyScroll} showsVerticalScrollIndicator={false}>
+            <View style={[styles.policyHeader, { borderBottomColor: theme.border }]}>
+              <Feather name="shield" size={28} color={memberColor} />
+              <ThemedText type="h4" style={{ color: theme.text, marginTop: Spacing.sm }}>
+                Privacy Policy
               </ThemedText>
-              <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", marginTop: Spacing.xs }}>
-                Family Dashboard keeps all your information private and secure on this device.
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginTop: Spacing.xs }}>
+                Last updated: January 2026
               </ThemedText>
             </View>
-          </View>
+
+            <View style={styles.policySection}>
+              <ThemedText type="body" style={{ color: theme.text, fontWeight: "600", marginBottom: Spacing.xs }}>
+                Information We Collect
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary, lineHeight: 20 }}>
+                Family Dashboard collects only the information you provide: family member names, ages, roles, schedule events, goals, and preferences. We do not collect location data, contacts, or any personal information beyond what you enter.
+              </ThemedText>
+            </View>
+
+            <View style={styles.policySection}>
+              <ThemedText type="body" style={{ color: theme.text, fontWeight: "600", marginBottom: Spacing.xs }}>
+                How We Use Your Data
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary, lineHeight: 20 }}>
+                Your data is used solely to provide the app's functionality: displaying schedules, tracking goals, and managing family member profiles. We do not sell, share, or use your data for advertising purposes.
+              </ThemedText>
+            </View>
+
+            <View style={styles.policySection}>
+              <ThemedText type="body" style={{ color: theme.text, fontWeight: "600", marginBottom: Spacing.xs }}>
+                Data Storage & Security
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary, lineHeight: 20 }}>
+                Your family's data is stored securely using your unique family code. Only people with access to your family code can view your family's information. We use industry-standard security measures to protect your data.
+              </ThemedText>
+            </View>
+
+            <View style={styles.policySection}>
+              <ThemedText type="body" style={{ color: theme.text, fontWeight: "600", marginBottom: Spacing.xs }}>
+                Children's Privacy
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary, lineHeight: 20 }}>
+                Family Dashboard is designed for family use including children. We collect minimal information and do not knowingly collect data from children without parental consent. Parents control all family member accounts.
+              </ThemedText>
+            </View>
+
+            <View style={styles.policySection}>
+              <ThemedText type="body" style={{ color: theme.text, fontWeight: "600", marginBottom: Spacing.xs }}>
+                Your Rights
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary, lineHeight: 20 }}>
+                You can delete any family member, goal, or event at any time. To delete all your data, simply remove all family members from the app or contact us for complete data removal.
+              </ThemedText>
+            </View>
+
+            <View style={[styles.policySection, { marginBottom: Spacing["2xl"] }]}>
+              <ThemedText type="body" style={{ color: theme.text, fontWeight: "600", marginBottom: Spacing.xs }}>
+                Contact Us
+              </ThemedText>
+              <ThemedText type="small" style={{ color: theme.textSecondary, lineHeight: 20 }}>
+                If you have questions about this privacy policy or your data, please contact us through the app's help section.
+              </ThemedText>
+            </View>
+          </ScrollView>
         );
 
       case "help":
@@ -259,5 +313,17 @@ const styles = StyleSheet.create({
     padding: Spacing["2xl"],
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
+  },
+  privacyScroll: {
+    maxHeight: 400,
+  },
+  policyHeader: {
+    alignItems: "center",
+    paddingBottom: Spacing.lg,
+    marginBottom: Spacing.lg,
+    borderBottomWidth: 1,
+  },
+  policySection: {
+    marginBottom: Spacing.lg,
   },
 });

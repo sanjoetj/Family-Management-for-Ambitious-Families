@@ -508,6 +508,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         memberId: e.memberId,
         day: parseInt(e.day) || 0,
         recurrence: e.recurrence || "none",
+        description: e.description || undefined,
       })));
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch schedule" });
@@ -520,7 +521,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       return res.status(400).json({ error: "Family code header required" });
     }
     
-    const { title, startTime, endTime, category, memberId, day, recurrence } = req.body;
+    const { title, startTime, endTime, category, memberId, day, recurrence, description } = req.body;
     
     try {
       const [newEvent] = await db.insert(scheduleEvents).values({
@@ -531,6 +532,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         time: `${startTime}-${endTime}`,
         category,
         recurrence: recurrence || "none",
+        description: description || null,
       }).returning();
       
       res.status(201).json({
@@ -542,6 +544,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         memberId: newEvent.memberId,
         day,
         recurrence: newEvent.recurrence,
+        description: newEvent.description,
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to create event" });
@@ -550,7 +553,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/schedule/:eventId", async (req, res) => {
     const { eventId } = req.params;
-    const { title, startTime, endTime, category, day, recurrence } = req.body;
+    const { title, startTime, endTime, category, day, recurrence, description } = req.body;
     
     try {
       const updates: any = {};
@@ -559,6 +562,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (category !== undefined) updates.category = category;
       if (day !== undefined) updates.day = String(day);
       if (recurrence !== undefined) updates.recurrence = recurrence;
+      if (description !== undefined) updates.description = description;
       
       const [updated] = await db.update(scheduleEvents)
         .set(updates)
@@ -579,6 +583,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         memberId: updated.memberId,
         day: parseInt(updated.day) || 0,
         recurrence: updated.recurrence,
+        description: updated.description,
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to update event" });

@@ -50,6 +50,7 @@ export const scheduleEvents = pgTable("schedule_events", {
   time: text("time").notNull(),
   category: text("category"),
   recurrence: text("recurrence").default("none"),
+  description: text("description"),
 });
 
 export const memberSettings = pgTable("member_settings", {
