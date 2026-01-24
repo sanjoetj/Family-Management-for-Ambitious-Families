@@ -122,6 +122,8 @@ Tables:
 - January 2026: **Bug Fixes** - Fixed UI not updating after milestone toggle (using refetchQueries for immediate updates)
 - January 2026: **Bug Fixes** - Added DELETE endpoint for milestones with automatic goal progress recalculation
 - January 2026: **Recurring Events Display** - Added shouldEventShowOnDay() function to display recurring events on appropriate days (daily=all days, weekdays=Mon-Fri, weekly=same day)
+- January 2026: **Family Member Roles** - Updated roles to specific types (Mom, Dad, Son, Daughter, Grandparent, Other) with auto-assigned colors and avatars
+- January 2026: **Profile Picture Upload** - Images are now converted to base64 for persistent storage in the database
 
 ## User Preferences
 - Family-friendly, warm design aesthetic
