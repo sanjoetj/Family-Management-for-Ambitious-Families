@@ -39,19 +39,37 @@ function getAvatarForMember(member: ApiFamilyMember): ImageSourcePropType {
     return avatarAssets[member.avatarUrl];
   }
   
-  const roleToAvatar: Record<string, string> = {
-    "Mom": "avatar-mom",
-    "Dad": "avatar-dad",
-    "Son": "avatar-son",
-    "Daughter": "avatar-daughter",
-    "Parent": "avatar-mom",
-    "Child": "avatar-son",
-    "Grandparent": "avatar-mom",
-    "Other": "avatar-mom",
-  };
+  const role = member.role.toLowerCase();
   
-  const avatarKey = roleToAvatar[member.role] || "avatar-mom";
-  return avatarAssets[avatarKey];
+  if (role.includes("mom") || role.includes("mother")) {
+    return avatarAssets["avatar-mom"];
+  }
+  if (role.includes("dad") || role.includes("father")) {
+    return avatarAssets["avatar-dad"];
+  }
+  if (role.includes("son") || role.includes("boy")) {
+    return avatarAssets["avatar-son"];
+  }
+  if (role.includes("daughter") || role.includes("girl")) {
+    return avatarAssets["avatar-daughter"];
+  }
+  if (role.includes("grandma") || role.includes("grandmother")) {
+    return avatarAssets["avatar-mom"];
+  }
+  if (role.includes("grandpa") || role.includes("grandfather")) {
+    return avatarAssets["avatar-dad"];
+  }
+  
+  if (role === "parent") {
+    if (member.name.toLowerCase() === "mom" || member.name.toLowerCase() === "mother") {
+      return avatarAssets["avatar-mom"];
+    }
+    if (member.name.toLowerCase() === "dad" || member.name.toLowerCase() === "father") {
+      return avatarAssets["avatar-dad"];
+    }
+  }
+  
+  return avatarAssets["avatar-default"];
 }
 
 export function FamilyProvider({ children }: { children: ReactNode }) {
