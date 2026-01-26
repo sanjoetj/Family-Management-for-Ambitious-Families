@@ -10,7 +10,11 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.familydashboard.app"
+      "bundleIdentifier": "com.familydashboard.app",
+      "infoPlist": {
+        "NSPhotoLibraryUsageDescription": "Family Dashboard needs access to your photo library so you can select a profile picture for your family member. For example, you can choose a photo of yourself or a family member to personalize their profile.",
+        "NSCameraUsageDescription": "Family Dashboard needs access to your camera so you can take a new photo to use as your profile picture."
+      }
     },
     "android": {
       "adaptiveIcon": {
