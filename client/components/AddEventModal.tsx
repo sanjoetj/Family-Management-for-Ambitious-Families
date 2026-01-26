@@ -58,17 +58,31 @@ export function AddEventModal({
   const { theme } = useTheme();
   const [title, setTitle] = useState("");
   const [startTime, setStartTime] = useState("9:00");
+  const [startPeriod, setStartPeriod] = useState<"AM" | "PM">("AM");
   const [endTime, setEndTime] = useState("10:00");
+  const [endPeriod, setEndPeriod] = useState<"AM" | "PM">("AM");
   const [category, setCategory] = useState("personal");
   const [day, setDay] = useState(selectedDay);
   const [recurrence, setRecurrence] = useState("none");
   const [description, setDescription] = useState("");
 
+  const parseTimeWithPeriod = (timeStr: string): { time: string; period: "AM" | "PM" } => {
+    const upperTime = timeStr.toUpperCase();
+    if (upperTime.includes("PM")) {
+      return { time: timeStr.replace(/\s*(AM|PM)/i, "").trim(), period: "PM" };
+    }
+    return { time: timeStr.replace(/\s*(AM|PM)/i, "").trim(), period: "AM" };
+  };
+
   useEffect(() => {
     if (initialData) {
       setTitle(initialData.title);
-      setStartTime(initialData.startTime);
-      setEndTime(initialData.endTime);
+      const startParsed = parseTimeWithPeriod(initialData.startTime);
+      const endParsed = parseTimeWithPeriod(initialData.endTime);
+      setStartTime(startParsed.time);
+      setStartPeriod(startParsed.period);
+      setEndTime(endParsed.time);
+      setEndPeriod(endParsed.period);
       setCategory(initialData.category);
       setDay(initialData.day);
       setRecurrence(initialData.recurrence || "none");
@@ -76,7 +90,9 @@ export function AddEventModal({
     } else {
       setTitle("");
       setStartTime("9:00");
+      setStartPeriod("AM");
       setEndTime("10:00");
+      setEndPeriod("AM");
       setCategory("personal");
       setDay(selectedDay);
       setRecurrence("none");
@@ -90,8 +106,8 @@ export function AddEventModal({
     onSave({
       id: initialData?.id,
       title: title.trim(),
-      startTime,
-      endTime,
+      startTime: `${startTime} ${startPeriod}`,
+      endTime: `${endTime} ${endPeriod}`,
       category,
       day,
       recurrence,
@@ -191,11 +207,11 @@ export function AddEventModal({
               </ScrollView>
             </View>
 
-            <View style={styles.row}>
-              <View style={[styles.section, { flex: 1 }]}>
-                <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs }}>
-                  Start Time
-                </ThemedText>
+            <View style={styles.section}>
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs }}>
+                Start Time
+              </ThemedText>
+              <View style={styles.timeRow}>
                 <TextInput
                   value={startTime}
                   onChangeText={setStartTime}
@@ -203,15 +219,57 @@ export function AddEventModal({
                   placeholderTextColor={theme.textSecondary}
                   style={[
                     styles.input,
+                    styles.timeInput,
                     { backgroundColor: theme.backgroundDefault, borderColor: theme.border, color: theme.text },
                   ]}
                   testID="event-start-input"
                 />
+                <View style={styles.periodToggle}>
+                  <Pressable
+                    onPress={() => setStartPeriod("AM")}
+                    style={[
+                      styles.periodButton,
+                      styles.periodButtonLeft,
+                      {
+                        backgroundColor: startPeriod === "AM" ? memberColor : theme.backgroundDefault,
+                        borderColor: startPeriod === "AM" ? memberColor : theme.border,
+                      },
+                    ]}
+                  >
+                    <ThemedText
+                      type="small"
+                      style={{ color: startPeriod === "AM" ? "#FFFFFF" : theme.text, fontWeight: "600" }}
+                    >
+                      AM
+                    </ThemedText>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setStartPeriod("PM")}
+                    style={[
+                      styles.periodButton,
+                      styles.periodButtonRight,
+                      {
+                        backgroundColor: startPeriod === "PM" ? memberColor : theme.backgroundDefault,
+                        borderColor: startPeriod === "PM" ? memberColor : theme.border,
+                      },
+                    ]}
+                  >
+                    <ThemedText
+                      type="small"
+                      style={{ color: startPeriod === "PM" ? "#FFFFFF" : theme.text, fontWeight: "600" }}
+                    >
+                      PM
+                    </ThemedText>
+                  </Pressable>
+                </View>
               </View>
-              <View style={[styles.section, { flex: 1 }]}>
-                <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs }}>
-                  End Time
-                </ThemedText>
+            </View>
+
+            <View style={styles.section}>
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs }}>
+                End Time
+              </ThemedText>
+              <View style={styles.timeRow}>
                 <TextInput
                   value={endTime}
                   onChangeText={setEndTime}
@@ -219,10 +277,49 @@ export function AddEventModal({
                   placeholderTextColor={theme.textSecondary}
                   style={[
                     styles.input,
+                    styles.timeInput,
                     { backgroundColor: theme.backgroundDefault, borderColor: theme.border, color: theme.text },
                   ]}
                   testID="event-end-input"
                 />
+                <View style={styles.periodToggle}>
+                  <Pressable
+                    onPress={() => setEndPeriod("AM")}
+                    style={[
+                      styles.periodButton,
+                      styles.periodButtonLeft,
+                      {
+                        backgroundColor: endPeriod === "AM" ? memberColor : theme.backgroundDefault,
+                        borderColor: endPeriod === "AM" ? memberColor : theme.border,
+                      },
+                    ]}
+                  >
+                    <ThemedText
+                      type="small"
+                      style={{ color: endPeriod === "AM" ? "#FFFFFF" : theme.text, fontWeight: "600" }}
+                    >
+                      AM
+                    </ThemedText>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setEndPeriod("PM")}
+                    style={[
+                      styles.periodButton,
+                      styles.periodButtonRight,
+                      {
+                        backgroundColor: endPeriod === "PM" ? memberColor : theme.backgroundDefault,
+                        borderColor: endPeriod === "PM" ? memberColor : theme.border,
+                      },
+                    ]}
+                  >
+                    <ThemedText
+                      type="small"
+                      style={{ color: endPeriod === "PM" ? "#FFFFFF" : theme.text, fontWeight: "600" }}
+                    >
+                      PM
+                    </ThemedText>
+                  </Pressable>
+                </View>
               </View>
             </View>
 
@@ -374,6 +471,31 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     gap: Spacing.md,
+  },
+  timeRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+  },
+  timeInput: {
+    flex: 1,
+  },
+  periodToggle: {
+    flexDirection: "row",
+  },
+  periodButton: {
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderWidth: 1,
+  },
+  periodButtonLeft: {
+    borderTopLeftRadius: BorderRadius.sm,
+    borderBottomLeftRadius: BorderRadius.sm,
+    borderRightWidth: 0,
+  },
+  periodButtonRight: {
+    borderTopRightRadius: BorderRadius.sm,
+    borderBottomRightRadius: BorderRadius.sm,
   },
   daySelector: {
     flexDirection: "row",
