@@ -1,8 +1,9 @@
-import React, { useState } from "react";
-import { StyleSheet, View, TextInput, Pressable, ActivityIndicator } from "react-native";
+import React, { useState, useEffect } from "react";
+import { StyleSheet, View, TextInput, Pressable, ActivityIndicator, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 import { ThemedText } from "@/components/ThemedText";
 import { ThemedView } from "@/components/ThemedView";
@@ -11,6 +12,8 @@ import { Spacing, BorderRadius, FamilyColors } from "@/constants/theme";
 import { useFamilyCode } from "@/context/FamilyCodeContext";
 import { getApiUrl } from "@/lib/query-client";
 
+const PAST_CODES_KEY = "family_dashboard_past_codes";
+
 export function FamilyCodeScreen() {
   const insets = useSafeAreaInsets();
   const { theme } = useTheme();
@@ -18,6 +21,40 @@ export function FamilyCodeScreen() {
   const [code, setCode] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [pastCodes, setPastCodes] = useState<string[]>([]);
+  const [showDropdown, setShowDropdown] = useState(false);
+
+  useEffect(() => {
+    loadPastCodes();
+  }, []);
+
+  const loadPastCodes = async () => {
+    try {
+      const stored = await AsyncStorage.getItem(PAST_CODES_KEY);
+      if (stored) {
+        setPastCodes(JSON.parse(stored));
+      }
+    } catch (err) {
+      console.log("Failed to load past codes");
+    }
+  };
+
+  const savePastCode = async (newCode: string) => {
+    try {
+      const updatedCodes = [newCode, ...pastCodes.filter((c) => c !== newCode)].slice(0, 5);
+      await AsyncStorage.setItem(PAST_CODES_KEY, JSON.stringify(updatedCodes));
+      setPastCodes(updatedCodes);
+    } catch (err) {
+      console.log("Failed to save past code");
+    }
+  };
+
+  const handleSelectPastCode = (selectedCode: string) => {
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setCode(selectedCode);
+    setShowDropdown(false);
+    setError("");
+  };
 
   const handleJoinFamily = async () => {
     if (!code.trim()) {
@@ -29,20 +66,22 @@ export function FamilyCodeScreen() {
     setError("");
 
     try {
+      const normalizedCode = code.trim().toUpperCase();
       const response = await fetch(new URL("/api/families/join", getApiUrl()).toString(), {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ code: code.trim().toUpperCase() }),
+        body: JSON.stringify({ code: normalizedCode }),
       });
 
       if (!response.ok) {
         throw new Error("Failed to join family");
       }
 
+      await savePastCode(normalizedCode);
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await setFamilyCode(code.trim().toUpperCase());
+      await setFamilyCode(normalizedCode);
     } catch (err) {
       setError("Something went wrong. Please try again.");
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
@@ -74,26 +113,68 @@ export function FamilyCodeScreen() {
           <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs }}>
             Family Code
           </ThemedText>
-          <TextInput
-            value={code}
-            onChangeText={(text) => {
-              setCode(text.toUpperCase());
-              setError("");
-            }}
-            placeholder="e.g., SMITH2024"
-            placeholderTextColor={theme.textSecondary}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            style={[
-              styles.input,
-              {
-                backgroundColor: theme.backgroundDefault,
-                borderColor: error ? theme.error : theme.border,
-                color: theme.text,
-              },
-            ]}
-            testID="family-code-input"
-          />
+          <View style={styles.inputWrapper}>
+            <TextInput
+              value={code}
+              onChangeText={(text) => {
+                setCode(text.toUpperCase());
+                setError("");
+                setShowDropdown(false);
+              }}
+              placeholder="e.g., SMITH2024"
+              placeholderTextColor={theme.textSecondary}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              style={[
+                styles.input,
+                {
+                  backgroundColor: theme.backgroundDefault,
+                  borderColor: error ? theme.error : theme.border,
+                  color: theme.text,
+                  paddingRight: pastCodes.length > 0 ? 50 : Spacing.lg,
+                },
+              ]}
+              testID="family-code-input"
+            />
+            {pastCodes.length > 0 ? (
+              <Pressable
+                onPress={() => {
+                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                  setShowDropdown(!showDropdown);
+                }}
+                style={[styles.dropdownButton, { backgroundColor: theme.backgroundDefault }]}
+                testID="past-codes-dropdown-button"
+              >
+                <Feather
+                  name={showDropdown ? "chevron-up" : "chevron-down"}
+                  size={20}
+                  color={accentColor}
+                />
+              </Pressable>
+            ) : null}
+          </View>
+          {showDropdown && pastCodes.length > 0 ? (
+            <View style={[styles.dropdown, { backgroundColor: theme.backgroundDefault, borderColor: theme.border }]}>
+              <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.sm }}>
+                Recent Family Codes
+              </ThemedText>
+              <ScrollView style={styles.dropdownScroll} showsVerticalScrollIndicator={false}>
+                {pastCodes.map((pastCode) => (
+                  <Pressable
+                    key={pastCode}
+                    onPress={() => handleSelectPastCode(pastCode)}
+                    style={[styles.dropdownItem, { borderColor: theme.border }]}
+                    testID={`past-code-${pastCode}`}
+                  >
+                    <Feather name="clock" size={16} color={theme.textSecondary} />
+                    <ThemedText type="body" style={{ color: theme.text, fontWeight: "600", letterSpacing: 1 }}>
+                      {pastCode}
+                    </ThemedText>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            </View>
+          ) : null}
           {error ? (
             <ThemedText type="small" style={{ color: theme.error, marginTop: Spacing.xs }}>
               {error}
@@ -165,6 +246,9 @@ const styles = StyleSheet.create({
   inputContainer: {
     marginBottom: Spacing.lg,
   },
+  inputWrapper: {
+    position: "relative",
+  },
   input: {
     height: 56,
     borderRadius: BorderRadius.md,
@@ -174,6 +258,34 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     letterSpacing: 2,
     textAlign: "center",
+  },
+  dropdownButton: {
+    position: "absolute",
+    right: 8,
+    top: 8,
+    width: 40,
+    height: 40,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: BorderRadius.sm,
+  },
+  dropdown: {
+    marginTop: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+  },
+  dropdownScroll: {
+    maxHeight: 150,
+  },
+  dropdownItem: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.sm,
+    marginBottom: Spacing.xs,
   },
   button: {
     flexDirection: "row",

@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { StyleSheet, View, Pressable, Dimensions } from "react-native";
+import React, { useState, useEffect } from "react";
+import { StyleSheet, View, Pressable, Dimensions, Platform, Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
@@ -10,6 +10,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { requestNotificationPermissions, checkNotificationPermissions } from "@/lib/notifications";
 
 import { KeyboardAwareScrollViewCompat } from "@/components/KeyboardAwareScrollViewCompat";
 import { ThemedText } from "@/components/ThemedText";
@@ -148,7 +149,20 @@ export default function ProfileScreen() {
     setSettingsModal(type);
   };
 
-  const handleToggleNotifications = (value: boolean) => {
+  const handleToggleNotifications = async (value: boolean) => {
+    if (value) {
+      const granted = await requestNotificationPermissions();
+      if (!granted) {
+        if (Platform.OS !== "web") {
+          try {
+            await Linking.openSettings();
+          } catch (error) {
+            // Settings not available
+          }
+        }
+        return;
+      }
+    }
     updateSettingsMutation.mutate(value);
   };
 
