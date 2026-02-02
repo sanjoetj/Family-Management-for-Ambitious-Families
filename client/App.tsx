@@ -16,7 +16,7 @@ import {
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
-import "@/lib/notifications";
+import { scheduleDailyCheckIn, requestNotificationPermissions } from "@/lib/notifications";
 
 import RootStackNavigator from "@/navigation/RootStackNavigator";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -30,6 +30,18 @@ SplashScreen.preventAutoHideAsync();
 function AppContent() {
   const { isDark } = useThemeMode();
   const { familyCode, isLoading } = useFamilyCode();
+
+  useEffect(() => {
+    if (familyCode) {
+      const setupNotifications = async () => {
+        const granted = await requestNotificationPermissions();
+        if (granted) {
+          await scheduleDailyCheckIn();
+        }
+      };
+      setupNotifications();
+    }
+  }, [familyCode]);
   
   if (isLoading) {
     return (

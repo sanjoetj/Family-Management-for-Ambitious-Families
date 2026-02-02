@@ -109,3 +109,89 @@ export async function cancelAllNotifications(): Promise<void> {
   
   await Notifications.cancelAllScheduledNotificationsAsync();
 }
+
+export async function scheduleDailyCheckIn(): Promise<string | undefined> {
+  if (Platform.OS === "web") {
+    return undefined;
+  }
+
+  const hasPermission = await checkNotificationPermissions();
+  if (!hasPermission) {
+    return undefined;
+  }
+
+  await Notifications.cancelAllScheduledNotificationsAsync();
+
+  const notificationId = await Notifications.scheduleNotificationAsync({
+    content: {
+      title: "Good Morning!",
+      body: "Time to check your family dashboard and plan your day.",
+      data: { type: "daily_checkin" },
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DAILY,
+      hour: 5,
+      minute: 0,
+    },
+  });
+
+  return notificationId;
+}
+
+export async function notifyMilestoneCompleted(
+  goalTitle: string,
+  milestoneTitle: string
+): Promise<void> {
+  if (Platform.OS === "web") {
+    return;
+  }
+
+  const hasPermission = await checkNotificationPermissions();
+  if (!hasPermission) {
+    return;
+  }
+
+  await Notifications.scheduleNotificationAsync({
+    content: {
+      title: "Milestone Achieved!",
+      body: `Great job! You completed "${milestoneTitle}" for ${goalTitle}`,
+      data: { type: "milestone_completed" },
+    },
+    trigger: null,
+  });
+}
+
+export function parseEventTime(timeString: string, eventDate: Date): Date | null {
+  const match = timeString.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+  if (!match) return null;
+
+  let hours = parseInt(match[1], 10);
+  const minutes = parseInt(match[2], 10);
+  const period = match[3].toUpperCase();
+
+  if (period === "PM" && hours !== 12) {
+    hours += 12;
+  } else if (period === "AM" && hours === 12) {
+    hours = 0;
+  }
+
+  const triggerDate = new Date(eventDate);
+  triggerDate.setHours(hours, minutes, 0, 0);
+  triggerDate.setMinutes(triggerDate.getMinutes() - 5);
+
+  return triggerDate;
+}
+
+export async function scheduleEventReminderFromTime(
+  eventId: string,
+  eventTitle: string,
+  startTime: string,
+  eventDate: Date
+): Promise<string | undefined> {
+  const triggerDate = parseEventTime(startTime, eventDate);
+  if (!triggerDate || triggerDate <= new Date()) {
+    return undefined;
+  }
+
+  return scheduleEventReminder(eventId, eventTitle, triggerDate);
+}

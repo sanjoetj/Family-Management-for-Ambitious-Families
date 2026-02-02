@@ -16,6 +16,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useFamily } from "@/context/FamilyContext";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { apiRequest } from "@/lib/query-client";
+import { scheduleEventReminderFromTime } from "@/lib/notifications";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const FULL_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -24,6 +25,16 @@ const WEEKDAY_INDICES = [0, 1, 2, 3, 4]; // Mon-Fri
 function getTodayDayIndex(): number {
   const day = new Date().getDay();
   return day === 0 ? 6 : day - 1;
+}
+
+function getNextDateForDayIndex(dayIndex: number): Date {
+  const today = new Date();
+  const currentDayIndex = getTodayDayIndex();
+  let daysUntil = dayIndex - currentDayIndex;
+  if (daysUntil < 0) daysUntil += 7;
+  const targetDate = new Date(today);
+  targetDate.setDate(today.getDate() + daysUntil);
+  return targetDate;
 }
 
 function shouldEventShowOnDay(event: ScheduleEventData, targetDay: number): boolean {
@@ -127,7 +138,7 @@ export default function ScheduleScreen() {
     setModalVisible(true);
   };
 
-  const handleSaveEvent = (eventData: {
+  const handleSaveEvent = async (eventData: {
     id?: string;
     title: string;
     startTime: string;
@@ -156,6 +167,13 @@ export default function ScheduleScreen() {
         recurrence: eventData.recurrence || "none",
       });
     }
+    const eventDate = getNextDateForDayIndex(eventData.day);
+    await scheduleEventReminderFromTime(
+      eventData.id || `new-${Date.now()}`,
+      eventData.title,
+      eventData.startTime,
+      eventDate
+    );
   };
 
   const handleDeleteEvent = (eventId: string) => {

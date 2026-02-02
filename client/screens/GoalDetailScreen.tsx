@@ -17,6 +17,7 @@ import { Spacing, BorderRadius, Shadows } from "@/constants/theme";
 import { RootStackParamList } from "@/navigation/RootStackNavigator";
 import { Goal } from "@/components/GoalCard";
 import { apiRequest } from "@/lib/query-client";
+import { notifyMilestoneCompleted } from "@/lib/notifications";
 
 interface Props {
   route: RouteProp<RootStackParamList, "GoalDetail">;
@@ -107,9 +108,13 @@ export default function GoalDetailScreen({ route }: Props) {
     },
   });
 
-  const handleToggleMilestone = (milestoneId: string, currentlyCompleted: boolean) => {
+  const handleToggleMilestone = (milestoneId: string, currentlyCompleted: boolean, milestoneTitle: string) => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    toggleMilestoneMutation.mutate({ milestoneId, completed: !currentlyCompleted });
+    const isNowCompleted = !currentlyCompleted;
+    toggleMilestoneMutation.mutate({ milestoneId, completed: isNowCompleted });
+    if (isNowCompleted && goal) {
+      notifyMilestoneCompleted(goal.title, milestoneTitle);
+    }
   };
 
   const handleAddMilestone = () => {
@@ -320,7 +325,7 @@ export default function GoalDetailScreen({ route }: Props) {
                   ]}
                 >
                   <Pressable
-                    onPress={() => handleToggleMilestone(milestone.id, milestone.completed)}
+                    onPress={() => handleToggleMilestone(milestone.id, milestone.completed, milestone.title)}
                     style={[
                       styles.milestoneCheckbox,
                       {
