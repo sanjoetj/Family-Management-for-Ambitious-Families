@@ -124,6 +124,13 @@ Tables:
 - January 2026: **Recurring Events Display** - Added shouldEventShowOnDay() function to display recurring events on appropriate days (daily=all days, weekdays=Mon-Fri, weekly=same day)
 - January 2026: **Family Member Roles** - Updated roles to specific types (Mom, Dad, Son, Daughter, Grandparent, Other) with auto-assigned colors and avatars
 - January 2026: **Profile Picture Upload** - Images are now converted to base64 for persistent storage in the database
+- February 2026: **Extended Goal Categories** - Added 8 goal types: Financial, Health, Education, Career, Family, Personal, Fitness, Hobby
+- February 2026: **Family Code History** - Login screen saves and displays last 5 used family codes in dropdown for easy re-login
+- February 2026: **Automatic Notifications** - Implemented with expo-notifications:
+  - Daily check-in prompt at 5 AM local time
+  - Event reminders 5 minutes before start time
+  - Milestone achievement celebrations when completed
+  - Permission request on app launch
 
 ## User Preferences
 - Family-friendly, warm design aesthetic
