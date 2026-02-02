@@ -12,6 +12,12 @@ import { Spacing, BorderRadius } from "@/constants/theme";
 const CATEGORIES = [
   { key: "financial", label: "Financial", icon: "trending-up" },
   { key: "health", label: "Health", icon: "activity" },
+  { key: "education", label: "Education", icon: "book" },
+  { key: "career", label: "Career", icon: "briefcase" },
+  { key: "family", label: "Family", icon: "users" },
+  { key: "personal", label: "Personal", icon: "star" },
+  { key: "fitness", label: "Fitness", icon: "target" },
+  { key: "hobby", label: "Hobby", icon: "heart" },
 ];
 
 const UNITS = ["$", "%", "days", "miles", "books", "levels", "items"];
@@ -21,11 +27,13 @@ interface MilestoneInput {
   title: string;
 }
 
+type GoalCategory = "financial" | "health" | "education" | "career" | "family" | "personal" | "fitness" | "hobby";
+
 interface GoalData {
   id?: string;
   title: string;
   description: string;
-  category: "financial" | "health";
+  category: GoalCategory;
   target: number;
   unit: string;
   progress?: number;
@@ -55,7 +63,7 @@ export function AddGoalModal({
   const { theme } = useTheme();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [category, setCategory] = useState<"financial" | "health">("financial");
+  const [category, setCategory] = useState<GoalCategory>("financial");
   const [target, setTarget] = useState("");
   const [unit, setUnit] = useState("$");
   const [progress, setProgress] = useState("");
@@ -232,27 +240,26 @@ export function AddGoalModal({
               <ThemedText type="small" style={{ color: theme.textSecondary, marginBottom: Spacing.xs }}>
                 Category
               </ThemedText>
-              <View style={styles.categoryRow}>
+              <View style={styles.categoryGrid}>
                 {CATEGORIES.map((cat) => (
                   <Pressable
                     key={cat.key}
-                    onPress={() => setCategory(cat.key as "financial" | "health")}
+                    onPress={() => setCategory(cat.key as GoalCategory)}
                     style={[
                       styles.categoryChip,
                       {
                         backgroundColor: category === cat.key ? memberColor + "20" : theme.backgroundDefault,
                         borderColor: category === cat.key ? memberColor : theme.border,
-                        flex: 1,
                       },
                     ]}
                   >
                     <Feather
                       name={cat.icon as any}
-                      size={18}
+                      size={16}
                       color={category === cat.key ? memberColor : theme.textSecondary}
                     />
                     <ThemedText
-                      type="body"
+                      type="small"
                       style={{ color: category === cat.key ? memberColor : theme.text }}
                     >
                       {cat.label}
@@ -482,17 +489,18 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: Spacing.md,
   },
-  categoryRow: {
+  categoryGrid: {
     flexDirection: "row",
+    flexWrap: "wrap",
     gap: Spacing.sm,
   },
   categoryChip: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.md,
-    borderRadius: BorderRadius.md,
+    gap: Spacing.xs,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    borderRadius: BorderRadius.sm,
     borderWidth: 1,
   },
   unitRow: {
