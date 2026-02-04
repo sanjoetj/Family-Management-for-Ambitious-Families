@@ -131,6 +131,7 @@ Tables:
   - Event reminders 5 minutes before start time
   - Milestone achievement celebrations when completed
   - Permission request on app launch
+  - Parents receive notifications for kids' events (Son/Daughter roles)
 
 ## User Preferences
 - Family-friendly, warm design aesthetic

@@ -195,3 +195,39 @@ export async function scheduleEventReminderFromTime(
 
   return scheduleEventReminder(eventId, eventTitle, triggerDate);
 }
+
+export async function scheduleParentNotificationForKidEvent(
+  eventId: string,
+  eventTitle: string,
+  kidName: string,
+  startTime: string,
+  eventDate: Date
+): Promise<string | undefined> {
+  if (Platform.OS === "web") {
+    return undefined;
+  }
+
+  const hasPermission = await checkNotificationPermissions();
+  if (!hasPermission) {
+    return undefined;
+  }
+
+  const triggerDate = parseEventTime(startTime, eventDate);
+  if (!triggerDate || triggerDate <= new Date()) {
+    return undefined;
+  }
+
+  const notificationId = await Notifications.scheduleNotificationAsync({
+    content: {
+      title: `${kidName}'s Event Soon`,
+      body: `Reminder: ${kidName} has "${eventTitle}" in 5 minutes`,
+      data: { eventId, type: "kid_event" },
+    },
+    trigger: {
+      type: Notifications.SchedulableTriggerInputTypes.DATE,
+      date: triggerDate,
+    },
+  });
+
+  return notificationId;
+}

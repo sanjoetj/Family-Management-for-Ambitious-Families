@@ -16,7 +16,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useFamily } from "@/context/FamilyContext";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { apiRequest } from "@/lib/query-client";
-import { scheduleEventReminderFromTime } from "@/lib/notifications";
+import { scheduleEventReminderFromTime, scheduleParentNotificationForKidEvent } from "@/lib/notifications";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const FULL_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -168,12 +168,25 @@ export default function ScheduleScreen() {
       });
     }
     const eventDate = getNextDateForDayIndex(eventData.day);
+    const eventId = eventData.id || `new-${Date.now()}`;
+    
     await scheduleEventReminderFromTime(
-      eventData.id || `new-${Date.now()}`,
+      eventId,
       eventData.title,
       eventData.startTime,
       eventDate
     );
+
+    const isKid = currentMember?.role === "Son" || currentMember?.role === "Daughter";
+    if (isKid && currentMember?.name) {
+      await scheduleParentNotificationForKidEvent(
+        `${eventId}-parent`,
+        eventData.title,
+        currentMember.name,
+        eventData.startTime,
+        eventDate
+      );
+    }
   };
 
   const handleDeleteEvent = (eventId: string) => {
