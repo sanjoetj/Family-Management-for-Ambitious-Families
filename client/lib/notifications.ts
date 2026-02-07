@@ -37,11 +37,24 @@ export async function requestNotificationPermissions(): Promise<boolean> {
   let finalStatus = existingStatus;
 
   if (existingStatus !== "granted") {
-    const { status } = await Notifications.requestPermissionsAsync();
+    const { status } = await Notifications.requestPermissionsAsync({
+      ios: {
+        allowAlert: true,
+        allowBadge: true,
+        allowSound: true,
+        allowProvisional: false,
+      },
+    });
     finalStatus = status;
   }
 
   console.log("[Notifications] Permission status:", finalStatus);
+
+  if (finalStatus === "granted") {
+    const scheduledNotifs = await Notifications.getAllScheduledNotificationsAsync();
+    console.log("[Notifications] Currently scheduled notifications:", scheduledNotifs.length);
+  }
+
   return finalStatus === "granted";
 }
 
