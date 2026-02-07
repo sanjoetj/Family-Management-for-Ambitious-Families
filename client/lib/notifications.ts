@@ -1,5 +1,8 @@
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+
+const DAILY_CHECKIN_KEY = "notification_daily_checkin_id";
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -83,7 +86,7 @@ export async function scheduleEventReminder(
     content: {
       title: "Event Reminder",
       body: `Upcoming: ${eventTitle}`,
-      data: { eventId },
+      data: { eventId, type: "event_reminder" },
     },
     trigger: {
       type: Notifications.SchedulableTriggerInputTypes.DATE,
@@ -99,7 +102,10 @@ export async function cancelNotification(notificationId: string): Promise<void> 
     return;
   }
   
-  await Notifications.cancelScheduledNotificationAsync(notificationId);
+  try {
+    await Notifications.cancelScheduledNotificationAsync(notificationId);
+  } catch (e) {
+  }
 }
 
 export async function cancelAllNotifications(): Promise<void> {
@@ -120,7 +126,16 @@ export async function scheduleDailyCheckIn(): Promise<string | undefined> {
     return undefined;
   }
 
-  await Notifications.cancelAllScheduledNotificationsAsync();
+  try {
+    const existingId = await AsyncStorage.getItem(DAILY_CHECKIN_KEY);
+    if (existingId) {
+      try {
+        await Notifications.cancelScheduledNotificationAsync(existingId);
+      } catch (e) {
+      }
+    }
+  } catch (e) {
+  }
 
   const notificationId = await Notifications.scheduleNotificationAsync({
     content: {
@@ -134,6 +149,11 @@ export async function scheduleDailyCheckIn(): Promise<string | undefined> {
       minute: 0,
     },
   });
+
+  try {
+    await AsyncStorage.setItem(DAILY_CHECKIN_KEY, notificationId);
+  } catch (e) {
+  }
 
   return notificationId;
 }
@@ -230,4 +250,122 @@ export async function scheduleParentNotificationForKidEvent(
   });
 
   return notificationId;
+}
+
+interface ScheduleEventForNotification {
+  id: string;
+  title: string;
+  startTime: string;
+  day: number;
+  recurrence?: string;
+  memberId: string;
+}
+
+interface FamilyMemberForNotification {
+  id: string;
+  name: string;
+  role: string;
+}
+
+function getNextDateForDayIndex(dayIndex: number): Date {
+  const today = new Date();
+  const currentDay = today.getDay();
+  const currentDayIndex = currentDay === 0 ? 6 : currentDay - 1;
+  let daysUntil = dayIndex - currentDayIndex;
+  if (daysUntil < 0) daysUntil += 7;
+  const targetDate = new Date(today);
+  targetDate.setDate(today.getDate() + daysUntil);
+  return targetDate;
+}
+
+function shouldEventShowOnDay(event: ScheduleEventForNotification, targetDay: number): boolean {
+  const recurrence = event.recurrence || "none";
+  const weekdayIndices = [0, 1, 2, 3, 4];
+  switch (recurrence) {
+    case "daily":
+      return true;
+    case "weekly":
+      return event.day === targetDay;
+    case "weekdays":
+      return weekdayIndices.includes(targetDay);
+    case "none":
+    default:
+      return event.day === targetDay;
+  }
+}
+
+export async function rescheduleAllEventNotifications(
+  events: ScheduleEventForNotification[],
+  members: FamilyMemberForNotification[],
+  currentMemberId: string
+): Promise<void> {
+  if (Platform.OS === "web") {
+    return;
+  }
+
+  const hasPermission = await checkNotificationPermissions();
+  if (!hasPermission) {
+    return;
+  }
+
+  const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  for (const notif of scheduled) {
+    const type = notif.content.data?.type;
+    if (type === "event_reminder" || type === "kid_event") {
+      try {
+        await Notifications.cancelScheduledNotificationAsync(notif.identifier);
+      } catch (e) {
+      }
+    }
+  }
+
+  const today = new Date();
+  const todayIndex = today.getDay() === 0 ? 6 : today.getDay() - 1;
+
+  for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
+    const targetDayIndex = (todayIndex + dayOffset) % 7;
+
+    const dayEvents = events.filter((e) => shouldEventShowOnDay(e, targetDayIndex));
+
+    for (const event of dayEvents) {
+      const eventDate = getNextDateForDayIndex(targetDayIndex);
+      const triggerDate = parseEventTime(event.startTime, eventDate);
+
+      if (triggerDate && triggerDate > new Date()) {
+        try {
+          await Notifications.scheduleNotificationAsync({
+            content: {
+              title: "Event Reminder",
+              body: `Upcoming: ${event.title}`,
+              data: { eventId: event.id, type: "event_reminder" },
+            },
+            trigger: {
+              type: Notifications.SchedulableTriggerInputTypes.DATE,
+              date: triggerDate,
+            },
+          });
+        } catch (e) {
+        }
+
+        const eventMember = members.find((m) => m.id === event.memberId);
+        const isKidEvent = eventMember && (eventMember.role === "Son" || eventMember.role === "Daughter");
+        if (isKidEvent) {
+          try {
+            await Notifications.scheduleNotificationAsync({
+              content: {
+                title: `${eventMember.name}'s Event Soon`,
+                body: `Reminder: ${eventMember.name} has "${event.title}" in 5 minutes`,
+                data: { eventId: event.id, type: "kid_event" },
+              },
+              trigger: {
+                type: Notifications.SchedulableTriggerInputTypes.DATE,
+                date: triggerDate,
+              },
+            });
+          } catch (e) {
+          }
+        }
+      }
+    }
+  }
 }
