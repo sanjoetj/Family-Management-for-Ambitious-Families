@@ -16,7 +16,7 @@ import {
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
-import { scheduleDailyCheckIn, requestNotificationPermissions, rescheduleAllEventNotifications } from "@/lib/notifications";
+import { scheduleDailyCheckIn, requestNotificationPermissions, rescheduleAllEventNotifications, sendInstantNotification } from "@/lib/notifications";
 import { apiRequest } from "@/lib/query-client";
 
 import RootStackNavigator from "@/navigation/RootStackNavigator";
@@ -36,6 +36,7 @@ function AppContent() {
     if (familyCode) {
       const setupNotifications = async () => {
         const granted = await requestNotificationPermissions();
+        console.log("[App] Notification permission granted:", granted);
         if (granted) {
           await scheduleDailyCheckIn();
           
@@ -46,8 +47,10 @@ function AppContent() {
             ]);
             const events = await eventsRes.json();
             const members = await membersRes.json();
+            console.log("[App] Rescheduling notifications for", events.length, "events");
             await rescheduleAllEventNotifications(events, members, "");
           } catch (e) {
+            console.error("[App] Failed to reschedule notifications:", e);
           }
         }
       };

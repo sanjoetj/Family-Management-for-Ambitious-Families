@@ -16,7 +16,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { useFamily } from "@/context/FamilyContext";
 import { Spacing, BorderRadius } from "@/constants/theme";
 import { apiRequest } from "@/lib/query-client";
-import { scheduleEventReminderFromTime, scheduleParentNotificationForKidEvent } from "@/lib/notifications";
+import { scheduleEventReminderFromTime, scheduleParentNotificationForKidEvent, sendInstantNotification } from "@/lib/notifications";
 
 const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const FULL_DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
@@ -169,6 +169,11 @@ export default function ScheduleScreen() {
     }
     const eventDate = getNextDateForDayIndex(eventData.day);
     const eventId = eventData.id || `new-${Date.now()}`;
+
+    await sendInstantNotification(
+      eventData.id ? "Event Updated" : "Event Created",
+      `"${eventData.title}" scheduled for ${eventData.startTime}. You'll get a reminder 5 min before.`
+    );
     
     await scheduleEventReminderFromTime(
       eventId,

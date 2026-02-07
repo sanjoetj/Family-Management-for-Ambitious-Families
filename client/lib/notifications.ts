@@ -14,10 +14,24 @@ Notifications.setNotificationHandler({
   }),
 });
 
+async function ensureAndroidChannel(): Promise<void> {
+  if (Platform.OS === "android") {
+    await Notifications.setNotificationChannelAsync("default", {
+      name: "Family Dashboard",
+      importance: Notifications.AndroidImportance.MAX,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: "#7A6F9B",
+      sound: "default",
+    });
+  }
+}
+
 export async function requestNotificationPermissions(): Promise<boolean> {
   if (Platform.OS === "web") {
     return false;
   }
+
+  await ensureAndroidChannel();
 
   const { status: existingStatus } = await Notifications.getPermissionsAsync();
   let finalStatus = existingStatus;
@@ -27,6 +41,7 @@ export async function requestNotificationPermissions(): Promise<boolean> {
     finalStatus = status;
   }
 
+  console.log("[Notifications] Permission status:", finalStatus);
   return finalStatus === "granted";
 }
 
@@ -50,22 +65,30 @@ export async function scheduleGoalReminder(
 
   const hasPermission = await checkNotificationPermissions();
   if (!hasPermission) {
+    console.log("[Notifications] No permission for goal reminder");
     return undefined;
   }
 
-  const notificationId = await Notifications.scheduleNotificationAsync({
-    content: {
-      title: "Goal Reminder",
-      body: `Don't forget about your goal: ${goalTitle}`,
-      data: { goalId },
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DATE,
-      date: triggerDate,
-    },
-  });
-
-  return notificationId;
+  try {
+    const notificationId = await Notifications.scheduleNotificationAsync({
+      content: {
+        title: "Goal Reminder",
+        body: `Don't forget about your goal: ${goalTitle}`,
+        data: { goalId, type: "goal_reminder" },
+        sound: "default",
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: triggerDate,
+        channelId: Platform.OS === "android" ? "default" : undefined,
+      },
+    });
+    console.log("[Notifications] Goal reminder scheduled:", notificationId);
+    return notificationId;
+  } catch (e) {
+    console.error("[Notifications] Failed to schedule goal reminder:", e);
+    return undefined;
+  }
 }
 
 export async function scheduleEventReminder(
@@ -79,22 +102,61 @@ export async function scheduleEventReminder(
 
   const hasPermission = await checkNotificationPermissions();
   if (!hasPermission) {
+    console.log("[Notifications] No permission for event reminder");
     return undefined;
   }
 
-  const notificationId = await Notifications.scheduleNotificationAsync({
-    content: {
-      title: "Event Reminder",
-      body: `Upcoming: ${eventTitle}`,
-      data: { eventId, type: "event_reminder" },
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DATE,
-      date: triggerDate,
-    },
-  });
+  try {
+    const notificationId = await Notifications.scheduleNotificationAsync({
+      content: {
+        title: "Event Reminder",
+        body: `Upcoming: ${eventTitle}`,
+        data: { eventId, type: "event_reminder" },
+        sound: "default",
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: triggerDate,
+        channelId: Platform.OS === "android" ? "default" : undefined,
+      },
+    });
+    console.log("[Notifications] Event reminder scheduled for", triggerDate.toISOString(), "id:", notificationId);
+    return notificationId;
+  } catch (e) {
+    console.error("[Notifications] Failed to schedule event reminder:", e);
+    return undefined;
+  }
+}
 
-  return notificationId;
+export async function sendInstantNotification(
+  title: string,
+  body: string,
+  data?: Record<string, unknown>
+): Promise<void> {
+  if (Platform.OS === "web") {
+    return;
+  }
+
+  const hasPermission = await checkNotificationPermissions();
+  if (!hasPermission) {
+    console.log("[Notifications] No permission for instant notification");
+    return;
+  }
+
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title,
+        body,
+        data: data || {},
+        sound: "default",
+      },
+      trigger: null,
+    });
+    console.log("[Notifications] Instant notification sent:", title);
+  } catch (e) {
+    console.error("[Notifications] Failed to send instant notification:", e);
+  }
 }
 
 export async function cancelNotification(notificationId: string): Promise<void> {
@@ -105,6 +167,7 @@ export async function cancelNotification(notificationId: string): Promise<void> 
   try {
     await Notifications.cancelScheduledNotificationAsync(notificationId);
   } catch (e) {
+    console.error("[Notifications] Failed to cancel notification:", e);
   }
 }
 
@@ -123,6 +186,7 @@ export async function scheduleDailyCheckIn(): Promise<string | undefined> {
 
   const hasPermission = await checkNotificationPermissions();
   if (!hasPermission) {
+    console.log("[Notifications] No permission for daily check-in");
     return undefined;
   }
 
@@ -137,25 +201,29 @@ export async function scheduleDailyCheckIn(): Promise<string | undefined> {
   } catch (e) {
   }
 
-  const notificationId = await Notifications.scheduleNotificationAsync({
-    content: {
-      title: "Good Morning!",
-      body: "Time to check your family dashboard and plan your day.",
-      data: { type: "daily_checkin" },
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DAILY,
-      hour: 5,
-      minute: 0,
-    },
-  });
-
   try {
-    await AsyncStorage.setItem(DAILY_CHECKIN_KEY, notificationId);
-  } catch (e) {
-  }
+    const notificationId = await Notifications.scheduleNotificationAsync({
+      content: {
+        title: "Good Morning!",
+        body: "Time to check your family dashboard and plan your day.",
+        data: { type: "daily_checkin" },
+        sound: "default",
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DAILY,
+        hour: 8,
+        minute: 0,
+        channelId: Platform.OS === "android" ? "default" : undefined,
+      },
+    });
 
-  return notificationId;
+    await AsyncStorage.setItem(DAILY_CHECKIN_KEY, notificationId);
+    console.log("[Notifications] Daily check-in scheduled at 8:00 AM, id:", notificationId);
+    return notificationId;
+  } catch (e) {
+    console.error("[Notifications] Failed to schedule daily check-in:", e);
+    return undefined;
+  }
 }
 
 export async function notifyMilestoneCompleted(
@@ -171,19 +239,28 @@ export async function notifyMilestoneCompleted(
     return;
   }
 
-  await Notifications.scheduleNotificationAsync({
-    content: {
-      title: "Milestone Achieved!",
-      body: `Great job! You completed "${milestoneTitle}" for ${goalTitle}`,
-      data: { type: "milestone_completed" },
-    },
-    trigger: null,
-  });
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: "Milestone Achieved!",
+        body: `Great job! You completed "${milestoneTitle}" for ${goalTitle}`,
+        data: { type: "milestone_completed" },
+        sound: "default",
+      },
+      trigger: null,
+    });
+    console.log("[Notifications] Milestone notification sent");
+  } catch (e) {
+    console.error("[Notifications] Failed to send milestone notification:", e);
+  }
 }
 
 export function parseEventTime(timeString: string, eventDate: Date): Date | null {
   const match = timeString.match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
-  if (!match) return null;
+  if (!match) {
+    console.log("[Notifications] Failed to parse time:", timeString);
+    return null;
+  }
 
   let hours = parseInt(match[1], 10);
   const minutes = parseInt(match[2], 10);
@@ -209,10 +286,16 @@ export async function scheduleEventReminderFromTime(
   eventDate: Date
 ): Promise<string | undefined> {
   const triggerDate = parseEventTime(startTime, eventDate);
-  if (!triggerDate || triggerDate <= new Date()) {
+  if (!triggerDate) {
+    console.log("[Notifications] Could not parse event time:", startTime);
+    return undefined;
+  }
+  if (triggerDate <= new Date()) {
+    console.log("[Notifications] Event time is in the past, skipping:", triggerDate.toISOString());
     return undefined;
   }
 
+  console.log("[Notifications] Scheduling event reminder for:", eventTitle, "at", triggerDate.toISOString());
   return scheduleEventReminder(eventId, eventTitle, triggerDate);
 }
 
@@ -237,19 +320,26 @@ export async function scheduleParentNotificationForKidEvent(
     return undefined;
   }
 
-  const notificationId = await Notifications.scheduleNotificationAsync({
-    content: {
-      title: `${kidName}'s Event Soon`,
-      body: `Reminder: ${kidName} has "${eventTitle}" in 5 minutes`,
-      data: { eventId, type: "kid_event" },
-    },
-    trigger: {
-      type: Notifications.SchedulableTriggerInputTypes.DATE,
-      date: triggerDate,
-    },
-  });
-
-  return notificationId;
+  try {
+    const notificationId = await Notifications.scheduleNotificationAsync({
+      content: {
+        title: `${kidName}'s Event Soon`,
+        body: `Reminder: ${kidName} has "${eventTitle}" in 5 minutes`,
+        data: { eventId, type: "kid_event" },
+        sound: "default",
+      },
+      trigger: {
+        type: Notifications.SchedulableTriggerInputTypes.DATE,
+        date: triggerDate,
+        channelId: Platform.OS === "android" ? "default" : undefined,
+      },
+    });
+    console.log("[Notifications] Parent notification scheduled for kid event:", eventTitle);
+    return notificationId;
+  } catch (e) {
+    console.error("[Notifications] Failed to schedule parent notification:", e);
+    return undefined;
+  }
 }
 
 interface ScheduleEventForNotification {
@@ -305,26 +395,30 @@ export async function rescheduleAllEventNotifications(
 
   const hasPermission = await checkNotificationPermissions();
   if (!hasPermission) {
+    console.log("[Notifications] No permission, skipping reschedule");
     return;
   }
 
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
+  let cancelCount = 0;
   for (const notif of scheduled) {
     const type = notif.content.data?.type;
     if (type === "event_reminder" || type === "kid_event") {
       try {
         await Notifications.cancelScheduledNotificationAsync(notif.identifier);
+        cancelCount++;
       } catch (e) {
       }
     }
   }
+  console.log("[Notifications] Cancelled", cancelCount, "old event notifications");
 
   const today = new Date();
   const todayIndex = today.getDay() === 0 ? 6 : today.getDay() - 1;
+  let scheduledCount = 0;
 
   for (let dayOffset = 0; dayOffset < 7; dayOffset++) {
     const targetDayIndex = (todayIndex + dayOffset) % 7;
-
     const dayEvents = events.filter((e) => shouldEventShowOnDay(e, targetDayIndex));
 
     for (const event of dayEvents) {
@@ -338,13 +432,17 @@ export async function rescheduleAllEventNotifications(
               title: "Event Reminder",
               body: `Upcoming: ${event.title}`,
               data: { eventId: event.id, type: "event_reminder" },
+              sound: "default",
             },
             trigger: {
               type: Notifications.SchedulableTriggerInputTypes.DATE,
               date: triggerDate,
+              channelId: Platform.OS === "android" ? "default" : undefined,
             },
           });
+          scheduledCount++;
         } catch (e) {
+          console.error("[Notifications] Failed to reschedule event:", event.title, e);
         }
 
         const eventMember = members.find((m) => m.id === event.memberId);
@@ -356,16 +454,21 @@ export async function rescheduleAllEventNotifications(
                 title: `${eventMember.name}'s Event Soon`,
                 body: `Reminder: ${eventMember.name} has "${event.title}" in 5 minutes`,
                 data: { eventId: event.id, type: "kid_event" },
+                sound: "default",
               },
               trigger: {
                 type: Notifications.SchedulableTriggerInputTypes.DATE,
                 date: triggerDate,
+                channelId: Platform.OS === "android" ? "default" : undefined,
               },
             });
+            scheduledCount++;
           } catch (e) {
+            console.error("[Notifications] Failed to reschedule parent notification:", e);
           }
         }
       }
     }
   }
+  console.log("[Notifications] Rescheduled", scheduledCount, "event notifications for next 7 days");
 }
