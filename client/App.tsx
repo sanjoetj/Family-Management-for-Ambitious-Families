@@ -16,7 +16,8 @@ import {
 
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
-import { scheduleDailyCheckIn, requestNotificationPermissions } from "@/lib/notifications";
+import { scheduleDailyCheckIn, requestNotificationPermissions, rescheduleAllEventNotifications } from "@/lib/notifications";
+import { apiRequest } from "@/lib/query-client";
 
 import RootStackNavigator from "@/navigation/RootStackNavigator";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -37,6 +38,17 @@ function AppContent() {
         const granted = await requestNotificationPermissions();
         if (granted) {
           await scheduleDailyCheckIn();
+          
+          try {
+            const [eventsRes, membersRes] = await Promise.all([
+              apiRequest("GET", "/api/schedule/family/all"),
+              apiRequest("GET", "/api/family-members"),
+            ]);
+            const events = await eventsRes.json();
+            const members = await membersRes.json();
+            await rescheduleAllEventNotifications(events, members, "");
+          } catch (e) {
+          }
         }
       };
       setupNotifications();

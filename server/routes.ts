@@ -488,6 +488,31 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Schedule routes
+  app.get("/api/schedule/family/all", async (req, res) => {
+    const familyCode = req.headers["x-family-code"] as string;
+    if (!familyCode) {
+      return res.status(400).json({ error: "Family code header required" });
+    }
+    
+    try {
+      const events = await db.select().from(scheduleEvents)
+        .where(eq(scheduleEvents.familyCode, familyCode));
+      
+      res.json(events.map(e => ({
+        id: e.id,
+        title: e.title,
+        startTime: e.time.split("-")[0] || e.time,
+        endTime: e.time.split("-")[1] || e.time,
+        category: e.category || "default",
+        memberId: e.memberId,
+        day: parseInt(e.day) || 0,
+        recurrence: e.recurrence || "none",
+      })));
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch family schedule" });
+    }
+  });
+
   app.get("/api/schedule/:memberId", async (req, res) => {
     const { memberId } = req.params;
     const familyCode = req.headers["x-family-code"] as string;
