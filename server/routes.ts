@@ -699,6 +699,172 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // ============================================
+  // External REST API (v1) - Bearer token auth
+  // ============================================
+
+  function authenticateApiKey(req: any, res: any, next: any) {
+    const authHeader = req.headers["authorization"];
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({ error: "Missing or invalid Authorization header. Use: Bearer YOUR_API_KEY" });
+    }
+
+    const token = authHeader.slice(7);
+    const apiKey = process.env.API_KEY;
+
+    if (!apiKey) {
+      return res.status(500).json({ error: "API key not configured on server" });
+    }
+
+    if (token !== apiKey) {
+      return res.status(403).json({ error: "Invalid API key" });
+    }
+
+    next();
+  }
+
+  app.get("/api/v1/events", authenticateApiKey, async (req, res) => {
+    const familyCode = req.query.familyCode as string;
+    if (!familyCode) {
+      return res.status(400).json({ error: "Query parameter 'familyCode' is required" });
+    }
+
+    try {
+      const events = await db.select().from(scheduleEvents)
+        .where(eq(scheduleEvents.familyCode, familyCode));
+
+      const today = new Date();
+      const todayDayIndex = today.getDay() === 0 ? 6 : today.getDay() - 1;
+      const weekdayIndices = [0, 1, 2, 3, 4];
+
+      const upcomingEvents: any[] = [];
+
+      for (let offset = 0; offset < 7; offset++) {
+        const targetDayIndex = (todayDayIndex + offset) % 7;
+        const targetDate = new Date(today);
+        targetDate.setDate(today.getDate() + offset);
+        const dateStr = targetDate.toISOString().split("T")[0];
+
+        for (const event of events) {
+          const eventDay = parseInt(event.day) || 0;
+          const recurrence = event.recurrence || "none";
+          let showOnDay = false;
+
+          switch (recurrence) {
+            case "daily":
+              showOnDay = true;
+              break;
+            case "weekly":
+              showOnDay = eventDay === targetDayIndex;
+              break;
+            case "weekdays":
+              showOnDay = weekdayIndices.includes(targetDayIndex);
+              break;
+            case "none":
+            default:
+              showOnDay = eventDay === targetDayIndex;
+              break;
+          }
+
+          if (showOnDay) {
+            const [startTime, endTime] = (event.time || "").split("-");
+            upcomingEvents.push({
+              id: event.id,
+              title: event.title,
+              date: dateStr,
+              dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"][targetDayIndex],
+              startTime: startTime || event.time,
+              endTime: endTime || event.time,
+              category: event.category || "default",
+              memberId: event.memberId,
+              recurrence: event.recurrence || "none",
+              description: event.description || null,
+            });
+          }
+        }
+      }
+
+      res.json({
+        familyCode,
+        from: today.toISOString().split("T")[0],
+        to: new Date(today.getTime() + 6 * 86400000).toISOString().split("T")[0],
+        count: upcomingEvents.length,
+        events: upcomingEvents,
+      });
+    } catch (error) {
+      console.error("Error fetching v1 events:", error);
+      res.status(500).json({ error: "Failed to fetch events" });
+    }
+  });
+
+  app.post("/api/v1/events", authenticateApiKey, async (req, res) => {
+    const { familyCode, memberId, title, day, startTime, endTime, category, recurrence, description } = req.body;
+
+    if (!familyCode) {
+      return res.status(400).json({ error: "Field 'familyCode' is required" });
+    }
+    if (!memberId) {
+      return res.status(400).json({ error: "Field 'memberId' is required" });
+    }
+    if (!title) {
+      return res.status(400).json({ error: "Field 'title' is required" });
+    }
+    if (day === undefined || day === null) {
+      return res.status(400).json({ error: "Field 'day' is required (0=Monday, 6=Sunday)" });
+    }
+    if (!startTime) {
+      return res.status(400).json({ error: "Field 'startTime' is required (e.g. '9:00 AM')" });
+    }
+    if (!endTime) {
+      return res.status(400).json({ error: "Field 'endTime' is required (e.g. '10:00 AM')" });
+    }
+
+    const dayNum = parseInt(day);
+    if (isNaN(dayNum) || dayNum < 0 || dayNum > 6) {
+      return res.status(400).json({ error: "Field 'day' must be 0-6 (0=Monday, 6=Sunday)" });
+    }
+
+    const validRecurrences = ["none", "daily", "weekly", "weekdays"];
+    const rec = recurrence || "none";
+    if (!validRecurrences.includes(rec)) {
+      return res.status(400).json({ error: `Field 'recurrence' must be one of: ${validRecurrences.join(", ")}` });
+    }
+
+    try {
+      const [family] = await db.select().from(families).where(eq(families.code, familyCode));
+      if (!family) {
+        return res.status(404).json({ error: `Family with code '${familyCode}' not found` });
+      }
+
+      const [newEvent] = await db.insert(scheduleEvents).values({
+        familyCode,
+        memberId,
+        title,
+        day: String(dayNum),
+        time: `${startTime}-${endTime}`,
+        category: category || "default",
+        recurrence: rec,
+        description: description || null,
+      }).returning();
+
+      const [start, end] = (newEvent.time || "").split("-");
+      res.status(201).json({
+        id: newEvent.id,
+        title: newEvent.title,
+        startTime: start,
+        endTime: end,
+        category: newEvent.category,
+        memberId: newEvent.memberId,
+        day: parseInt(newEvent.day) || 0,
+        recurrence: newEvent.recurrence || "none",
+        description: newEvent.description || null,
+      });
+    } catch (error) {
+      console.error("Error creating v1 event:", error);
+      res.status(500).json({ error: "Failed to create event" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
