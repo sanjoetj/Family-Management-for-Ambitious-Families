@@ -178,11 +178,24 @@ function configureExpoAndLanding(app: express.Application) {
   );
   const privacyPolicyTemplate = fs.readFileSync(privacyPolicyPath, "utf-8");
 
+  const termsPath = path.resolve(
+    process.cwd(),
+    "server",
+    "templates",
+    "terms-and-conditions.html",
+  );
+  const termsTemplate = fs.readFileSync(termsPath, "utf-8");
+
   log("Serving static Expo files with dynamic manifest routing");
 
   app.get("/privacy", (_req: Request, res: Response) => {
     res.setHeader("Content-Type", "text/html; charset=utf-8");
     res.status(200).send(privacyPolicyTemplate);
+  });
+
+  app.get("/terms", (_req: Request, res: Response) => {
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    res.status(200).send(termsTemplate);
   });
 
   app.use((req: Request, res: Response, next: NextFunction) => {
