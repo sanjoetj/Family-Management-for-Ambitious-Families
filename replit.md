@@ -78,6 +78,11 @@ Tables:
 - **Milestones**: POST /api/goals/:goalId/milestones, PATCH/DELETE milestones/:milestoneId
 - **Schedule**: GET /api/schedule/:memberId, POST /api/schedule, PUT/DELETE /api/schedule/:eventId
 - **Settings**: GET/PATCH /api/settings/:memberId
+- **External API v1** (Bearer token auth via API_KEY):
+  - GET /api/v1/events?familyCode=CODE (upcoming 7 days)
+  - POST /api/v1/events (create event)
+  - PUT /api/v1/events/:eventId (update event)
+  - DELETE /api/v1/events/:eventId (delete event)
 
 ### Key Design Decisions
 1. **Family Member Colors**: Each member has a signature color used throughout the app

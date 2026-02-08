@@ -865,6 +865,82 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.put("/api/v1/events/:eventId", authenticateApiKey, async (req, res) => {
+    const { eventId } = req.params;
+    const { title, day, startTime, endTime, category, recurrence, description, memberId } = req.body;
+
+    try {
+      const [existing] = await db.select().from(scheduleEvents).where(eq(scheduleEvents.id, eventId));
+      if (!existing) {
+        return res.status(404).json({ error: `Event with id '${eventId}' not found` });
+      }
+
+      const updates: any = {};
+      if (title !== undefined) updates.title = title;
+      if (memberId !== undefined) updates.memberId = memberId;
+      if (category !== undefined) updates.category = category;
+      if (recurrence !== undefined) {
+        const validRecurrences = ["none", "daily", "weekly", "weekdays"];
+        if (!validRecurrences.includes(recurrence)) {
+          return res.status(400).json({ error: `Field 'recurrence' must be one of: ${validRecurrences.join(", ")}` });
+        }
+        updates.recurrence = recurrence;
+      }
+      if (description !== undefined) updates.description = description;
+      if (day !== undefined) {
+        const dayNum = parseInt(day);
+        if (isNaN(dayNum) || dayNum < 0 || dayNum > 6) {
+          return res.status(400).json({ error: "Field 'day' must be 0-6 (0=Monday, 6=Sunday)" });
+        }
+        updates.day = String(dayNum);
+      }
+      if (startTime !== undefined || endTime !== undefined) {
+        const [existingStart, existingEnd] = (existing.time || "").split("-");
+        const newStart = startTime || existingStart;
+        const newEnd = endTime || existingEnd;
+        updates.time = `${newStart}-${newEnd}`;
+      }
+
+      const [updated] = await db.update(scheduleEvents)
+        .set(updates)
+        .where(eq(scheduleEvents.id, eventId))
+        .returning();
+
+      const [start, end] = (updated.time || "").split("-");
+      res.json({
+        id: updated.id,
+        title: updated.title,
+        startTime: start,
+        endTime: end,
+        category: updated.category,
+        memberId: updated.memberId,
+        day: parseInt(updated.day) || 0,
+        recurrence: updated.recurrence || "none",
+        description: updated.description || null,
+      });
+    } catch (error) {
+      console.error("Error updating v1 event:", error);
+      res.status(500).json({ error: "Failed to update event" });
+    }
+  });
+
+  app.delete("/api/v1/events/:eventId", authenticateApiKey, async (req, res) => {
+    const { eventId } = req.params;
+
+    try {
+      const [existing] = await db.select().from(scheduleEvents).where(eq(scheduleEvents.id, eventId));
+      if (!existing) {
+        return res.status(404).json({ error: `Event with id '${eventId}' not found` });
+      }
+
+      await db.delete(scheduleEvents).where(eq(scheduleEvents.id, eventId));
+      res.status(204).send();
+    } catch (error) {
+      console.error("Error deleting v1 event:", error);
+      res.status(500).json({ error: "Failed to delete event" });
+    }
+  });
+
   const httpServer = createServer(app);
 
   return httpServer;
