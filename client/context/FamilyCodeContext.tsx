@@ -36,9 +36,9 @@ export function FamilyCodeProvider({ children }: { children: ReactNode }) {
   const setFamilyCode = async (code: string) => {
     try {
       await AsyncStorage.setItem(FAMILY_CODE_KEY, code);
-      setFamilyCodeState(code);
+      queryClient.clear();
       setFamilyCodeForRequests(code);
-      queryClient.invalidateQueries();
+      setFamilyCodeState(code);
     } catch (error) {
       console.error("Error saving family code:", error);
       throw error;

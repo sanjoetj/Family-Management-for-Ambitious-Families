@@ -62,11 +62,16 @@ function getAvatarForMember(member: ApiFamilyMember): ImageSourcePropType {
 export function FamilyProvider({ children }: { children: ReactNode }) {
   const [currentMemberId, setCurrentMemberId] = useState<string | null>(null);
 
-  const { data: apiMembers = [], isLoading } = useQuery<ApiFamilyMember[]>({
+  const { data: apiMembers = [], isLoading, error } = useQuery<ApiFamilyMember[]>({
     queryKey: ["/api/family-members"],
     staleTime: 0,
-    refetchOnMount: true,
+    refetchOnMount: "always",
+    retry: 3,
   });
+
+  if (error) {
+    console.error("[FamilyContext] Failed to load family members:", error);
+  }
 
   const allMembers = useMemo(() => {
     if (apiMembers.length > 0) {
