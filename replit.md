@@ -128,9 +128,11 @@ Tables:
 - January 2026: **Bug Fixes** - Added DELETE endpoint for milestones with automatic goal progress recalculation
 - January 2026: **Recurring Events Display** - Added shouldEventShowOnDay() function to display recurring events on appropriate days (daily=all days, weekdays=Mon-Fri, weekly=same day)
 - January 2026: **Family Member Roles** - Updated roles to specific types (Mom, Dad, Son, Daughter, Grandparent, Other) with auto-assigned colors and avatars
-- January 2026: **Profile Picture Upload** - Images are now converted to base64 for persistent storage in the database
+- January 2026: **Role-Based Avatars** - Family members use standard role-based avatar icons (no custom photo upload)
 - February 2026: **Extended Goal Categories** - Added 8 goal types: Financial, Health, Education, Career, Family, Personal, Fitness, Hobby
 - February 2026: **Family Code History** - Login screen saves and displays last 5 used family codes in dropdown for easy re-login
+- February 2026: **Per-Family API Keys** - External API v1 now uses database-backed per-family API keys instead of shared key
+- February 2026: **Data Loading Fix** - Fixed stale data on login by reducing staleTime and invalidating queries on family code change
 - February 2026: **Automatic Notifications** - Implemented with expo-notifications:
   - Daily check-in prompt at 5 AM local time
   - Event reminders 5 minutes before start time
