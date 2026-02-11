@@ -1,15 +1,14 @@
 import React, { useState, useEffect } from "react";
-import { StyleSheet, View, Modal, Pressable, TextInput, ScrollView, Platform } from "react-native";
+import { StyleSheet, View, Modal, Pressable, TextInput, ScrollView } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Feather } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import * as ImagePicker from "expo-image-picker";
-import * as FileSystem from "expo-file-system";
 import { Image } from "expo-image";
 
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius, FamilyColors } from "@/constants/theme";
+import { getAvatarAsset } from "@/constants/familyData";
 
 const ROLES = [
   { key: "mom", label: "Mom", color: FamilyColors.mom, avatar: "avatar-mom" },
@@ -39,7 +38,6 @@ interface FamilyMemberData {
   role: string;
   age?: number;
   color: string;
-  avatarUri?: string;
   avatarUrl?: string;
 }
 
@@ -64,7 +62,6 @@ export function AddFamilyMemberModal({
   const [role, setRole] = useState("Son");
   const [age, setAge] = useState("");
   const [color, setColor] = useState(FamilyColors.son);
-  const [avatarUri, setAvatarUri] = useState<string | undefined>(undefined);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -73,13 +70,11 @@ export function AddFamilyMemberModal({
       setRole(initialData.role);
       setAge(initialData.age ? String(initialData.age) : "");
       setColor(initialData.color);
-      setAvatarUri(initialData.avatarUri);
     } else {
       setName("");
       setRole("Son");
       setAge("");
       setColor(FamilyColors.son);
-      setAvatarUri(undefined);
     }
   }, [initialData, visible]);
 
@@ -89,46 +84,10 @@ export function AddFamilyMemberModal({
     setColor(roleData.color);
   };
 
-  const handlePickImage = async () => {
-    if (Platform.OS === "web") {
-      return;
-    }
-    
-    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permissionResult.granted) {
-      return;
-    }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
-
-    if (!result.canceled && result.assets[0]) {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      setAvatarUri(result.assets[0].uri);
-    }
-  };
-
   const handleSave = async () => {
     if (!name.trim() || isSaving) return;
     setIsSaving(true);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    
-    let finalAvatarUri = avatarUri;
-    
-    if (avatarUri && avatarUri.startsWith("file://") && Platform.OS !== "web") {
-      try {
-        const base64 = await FileSystem.readAsStringAsync(avatarUri, {
-          encoding: "base64",
-        });
-        finalAvatarUri = `data:image/jpeg;base64,${base64}`;
-      } catch (error) {
-        console.log("Failed to convert image to base64:", error);
-      }
-    }
     
     const roleData = getRoleByLabel(role);
     onSave({
@@ -137,7 +96,6 @@ export function AddFamilyMemberModal({
       role,
       age: age ? Number(age) : undefined,
       color,
-      avatarUri: finalAvatarUri,
       avatarUrl: roleData.avatar,
     });
     setIsSaving(false);
@@ -191,34 +149,18 @@ export function AddFamilyMemberModal({
 
           <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
             <View style={styles.avatarSection}>
-              <Pressable
-                onPress={handlePickImage}
+              <View
                 style={[
                   styles.avatarPicker,
-                  { backgroundColor: color + "20", borderColor: color },
+                  { backgroundColor: color + "20", borderColor: color, borderStyle: "solid" },
                 ]}
-                testID="avatar-picker"
               >
-                {avatarUri ? (
-                  <Image
-                    source={{ uri: avatarUri }}
-                    style={styles.avatarImage}
-                    contentFit="cover"
-                  />
-                ) : (
-                  <View style={styles.avatarPlaceholder}>
-                    <Feather name="camera" size={28} color={color} />
-                    <ThemedText type="small" style={{ color: color, marginTop: Spacing.xs }}>
-                      Add Photo
-                    </ThemedText>
-                  </View>
-                )}
-              </Pressable>
-              {Platform.OS === "web" ? (
-                <ThemedText type="small" style={{ color: theme.textSecondary, textAlign: "center", marginTop: Spacing.sm }}>
-                  Run in Expo Go to add photos
-                </ThemedText>
-              ) : null}
+                <Image
+                  source={getAvatarAsset(getRoleByLabel(role).avatar)}
+                  style={styles.avatarImage}
+                  contentFit="cover"
+                />
+              </View>
             </View>
 
             <View style={styles.section}>
@@ -360,19 +302,14 @@ const styles = StyleSheet.create({
     height: 100,
     borderRadius: 50,
     borderWidth: 2,
-    borderStyle: "dashed",
     overflow: "hidden",
     alignItems: "center",
     justifyContent: "center",
   },
   avatarImage: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-  },
-  avatarPlaceholder: {
-    alignItems: "center",
-    justifyContent: "center",
+    width: 88,
+    height: 88,
+    borderRadius: 44,
   },
   section: {
     marginBottom: Spacing.lg,

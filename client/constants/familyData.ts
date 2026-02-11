@@ -10,7 +10,18 @@ export interface FamilyMember {
   age?: number;
   color: string;
   avatar: ImageSourcePropType;
-  avatarUri?: string;
+}
+
+const avatarAssets: Record<string, ImageSourcePropType> = {
+  "avatar-mom": require("../../assets/images/avatar-mom.png"),
+  "avatar-dad": require("../../assets/images/avatar-dad.png"),
+  "avatar-son": require("../../assets/images/avatar-son.png"),
+  "avatar-daughter": require("../../assets/images/avatar-daughter.png"),
+  "avatar-default": require("../../assets/images/avatar-mom.png"),
+};
+
+export function getAvatarAsset(key: string): ImageSourcePropType {
+  return avatarAssets[key] || avatarAssets["avatar-default"];
 }
 
 export const familyMembers: FamilyMember[] = [

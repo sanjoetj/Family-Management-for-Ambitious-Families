@@ -81,7 +81,7 @@ export function FamilyMemberCard({ member, onPress, size = "large" }: FamilyMemb
         ]}
       >
         <Image
-          source={member.avatarUri ? { uri: member.avatarUri } : member.avatar}
+          source={member.avatar}
           style={[
             styles.avatar,
             {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { StyleSheet, View, Pressable, Dimensions, Platform, Linking } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useHeaderHeight } from "@react-navigation/elements";
@@ -59,7 +59,7 @@ export default function ProfileScreen() {
   });
 
   const createMemberMutation = useMutation({
-    mutationFn: async (member: { name: string; role: string; age?: number; color: string; avatarUri?: string; avatarUrl?: string }) => {
+    mutationFn: async (member: { name: string; role: string; age?: number; color: string; avatarUrl?: string }) => {
       return apiRequest("POST", "/api/family-members", member);
     },
     onSuccess: () => {
@@ -68,7 +68,7 @@ export default function ProfileScreen() {
   });
 
   const updateMemberMutation = useMutation({
-    mutationFn: async ({ id, ...member }: { id: string; name: string; role: string; age?: number; color: string; avatarUri?: string; avatarUrl?: string }) => {
+    mutationFn: async ({ id, ...member }: { id: string; name: string; role: string; age?: number; color: string; avatarUrl?: string }) => {
       return apiRequest("PUT", `/api/family-members/${id}`, member);
     },
     onSuccess: () => {
@@ -102,7 +102,7 @@ export default function ProfileScreen() {
     setMemberModalVisible(true);
   };
 
-  const handleSaveMember = (memberData: { id?: string; name: string; role: string; age?: number; color: string; avatarUri?: string; avatarUrl?: string }) => {
+  const handleSaveMember = (memberData: { id?: string; name: string; role: string; age?: number; color: string; avatarUrl?: string }) => {
     if (memberData.id) {
       updateMemberMutation.mutate({
         id: memberData.id,
@@ -110,7 +110,6 @@ export default function ProfileScreen() {
         role: memberData.role,
         age: memberData.age,
         color: memberData.color,
-        avatarUri: memberData.avatarUri,
         avatarUrl: memberData.avatarUrl,
       });
     } else {
@@ -120,7 +119,6 @@ export default function ProfileScreen() {
         age: memberData.age,
         color: memberData.color,
         avatarUrl: memberData.avatarUrl,
-        avatarUri: memberData.avatarUri,
       });
     }
   };
@@ -204,7 +202,7 @@ export default function ProfileScreen() {
               ]}
             >
               <Image
-                source={currentMember.avatarUri ? { uri: currentMember.avatarUri } : currentMember.avatar}
+                source={currentMember.avatar}
                 style={styles.avatar}
                 contentFit="cover"
               />
@@ -249,7 +247,7 @@ export default function ProfileScreen() {
                 testID={`switch-member-${member.id}`}
               >
                 <Image
-                  source={member.avatarUri ? { uri: member.avatarUri } : member.avatar}
+                  source={member.avatar}
                   style={styles.miniAvatar}
                   contentFit="cover"
                 />
@@ -366,7 +364,6 @@ export default function ProfileScreen() {
           role: editingMember.role,
           age: editingMember.age,
           color: editingMember.color,
-          avatarUri: editingMember.avatarUri,
         } : undefined}
       />
     </>
