@@ -1,8 +1,9 @@
 import type { Express } from "express";
 import { createServer, type Server } from "node:http";
 import { db } from "./db";
-import { families, familyMembers, goals, milestones, scheduleEvents, memberSettings } from "@shared/schema";
+import { families, familyMembers, goals, milestones, scheduleEvents, memberSettings, apiKeys } from "@shared/schema";
 import { eq, and } from "drizzle-orm";
+import crypto from "crypto";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Family routes - for joining/creating families by code
@@ -703,31 +704,121 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // External REST API (v1) - Bearer token auth
   // ============================================
 
-  function authenticateApiKey(req: any, res: any, next: any) {
+  async function authenticateApiKey(req: any, res: any, next: any) {
     const authHeader = req.headers["authorization"];
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
       return res.status(401).json({ error: "Missing or invalid Authorization header. Use: Bearer YOUR_API_KEY" });
     }
 
     const token = authHeader.slice(7);
-    const apiKey = process.env.API_KEY;
 
-    if (!apiKey) {
-      return res.status(500).json({ error: "API key not configured on server" });
+    try {
+      const [keyRecord] = await db.select().from(apiKeys).where(eq(apiKeys.key, token));
+      if (!keyRecord) {
+        return res.status(403).json({ error: "Invalid API key" });
+      }
+      req.apiFamilyCode = keyRecord.familyCode;
+      next();
+    } catch (error) {
+      console.error("Error authenticating API key:", error);
+      return res.status(500).json({ error: "Authentication failed" });
     }
-
-    if (token !== apiKey) {
-      return res.status(403).json({ error: "Invalid API key" });
-    }
-
-    next();
   }
 
-  app.get("/api/v1/events", authenticateApiKey, async (req, res) => {
-    const familyCode = req.query.familyCode as string;
-    if (!familyCode) {
-      return res.status(400).json({ error: "Query parameter 'familyCode' is required" });
+  // API key management endpoints
+  app.post("/api/v1/keys", async (req, res) => {
+    const { familyCode, label } = req.body;
+    const adminKey = process.env.API_KEY;
+    const authHeader = req.headers["authorization"];
+
+    if (!authHeader || !authHeader.startsWith("Bearer ") || authHeader.slice(7) !== adminKey) {
+      return res.status(403).json({ error: "Admin API key required to create family keys" });
     }
+
+    if (!familyCode) {
+      return res.status(400).json({ error: "Field 'familyCode' is required" });
+    }
+
+    try {
+      const [family] = await db.select().from(families).where(eq(families.code, familyCode));
+      if (!family) {
+        return res.status(404).json({ error: `Family with code '${familyCode}' not found` });
+      }
+
+      const key = crypto.randomBytes(32).toString("hex");
+      const [created] = await db.insert(apiKeys).values({
+        familyCode,
+        key,
+        label: label || null,
+      }).returning();
+
+      res.status(201).json({
+        id: created.id,
+        familyCode: created.familyCode,
+        key: created.key,
+        label: created.label,
+        createdAt: created.createdAt.toISOString(),
+      });
+    } catch (error) {
+      console.error("Error creating API key:", error);
+      res.status(500).json({ error: "Failed to create API key" });
+    }
+  });
+
+  app.get("/api/v1/keys", async (req, res) => {
+    const adminKey = process.env.API_KEY;
+    const authHeader = req.headers["authorization"];
+
+    if (!authHeader || !authHeader.startsWith("Bearer ") || authHeader.slice(7) !== adminKey) {
+      return res.status(403).json({ error: "Admin API key required" });
+    }
+
+    const familyCode = req.query.familyCode as string;
+
+    try {
+      let keys;
+      if (familyCode) {
+        keys = await db.select().from(apiKeys).where(eq(apiKeys.familyCode, familyCode));
+      } else {
+        keys = await db.select().from(apiKeys);
+      }
+
+      res.json(keys.map(k => ({
+        id: k.id,
+        familyCode: k.familyCode,
+        key: k.key.slice(0, 8) + "..." + k.key.slice(-4),
+        label: k.label,
+        createdAt: k.createdAt.toISOString(),
+      })));
+    } catch (error) {
+      res.status(500).json({ error: "Failed to list API keys" });
+    }
+  });
+
+  app.delete("/api/v1/keys/:keyId", async (req, res) => {
+    const adminKey = process.env.API_KEY;
+    const authHeader = req.headers["authorization"];
+
+    if (!authHeader || !authHeader.startsWith("Bearer ") || authHeader.slice(7) !== adminKey) {
+      return res.status(403).json({ error: "Admin API key required" });
+    }
+
+    const { keyId } = req.params;
+
+    try {
+      const [existing] = await db.select().from(apiKeys).where(eq(apiKeys.id, keyId));
+      if (!existing) {
+        return res.status(404).json({ error: "API key not found" });
+      }
+      await db.delete(apiKeys).where(eq(apiKeys.id, keyId));
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete API key" });
+    }
+  });
+
+  app.get("/api/v1/events", authenticateApiKey, async (req, res) => {
+    const familyCode = (req as any).apiFamilyCode;
 
     try {
       const events = await db.select().from(scheduleEvents)
@@ -798,11 +889,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   app.post("/api/v1/events", authenticateApiKey, async (req, res) => {
-    const { familyCode, memberId, title, day, startTime, endTime, category, recurrence, description } = req.body;
+    const familyCode = (req as any).apiFamilyCode;
+    const { memberId, title, day, startTime, endTime, category, recurrence, description } = req.body;
 
-    if (!familyCode) {
-      return res.status(400).json({ error: "Field 'familyCode' is required" });
-    }
     if (!memberId) {
       return res.status(400).json({ error: "Field 'memberId' is required" });
     }
@@ -831,11 +920,6 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
 
     try {
-      const [family] = await db.select().from(families).where(eq(families.code, familyCode));
-      if (!family) {
-        return res.status(404).json({ error: `Family with code '${familyCode}' not found` });
-      }
-
       const [newEvent] = await db.insert(scheduleEvents).values({
         familyCode,
         memberId,
@@ -867,12 +951,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.put("/api/v1/events/:eventId", authenticateApiKey, async (req, res) => {
     const { eventId } = req.params;
+    const familyCode = (req as any).apiFamilyCode;
     const { title, day, startTime, endTime, category, recurrence, description, memberId } = req.body;
 
     try {
       const [existing] = await db.select().from(scheduleEvents).where(eq(scheduleEvents.id, eventId));
       if (!existing) {
         return res.status(404).json({ error: `Event with id '${eventId}' not found` });
+      }
+      if (existing.familyCode !== familyCode) {
+        return res.status(403).json({ error: "You can only modify events belonging to your family" });
       }
 
       const updates: any = {};
@@ -926,11 +1014,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/v1/events/:eventId", authenticateApiKey, async (req, res) => {
     const { eventId } = req.params;
+    const familyCode = (req as any).apiFamilyCode;
 
     try {
       const [existing] = await db.select().from(scheduleEvents).where(eq(scheduleEvents.id, eventId));
       if (!existing) {
         return res.status(404).json({ error: `Event with id '${eventId}' not found` });
+      }
+      if (existing.familyCode !== familyCode) {
+        return res.status(403).json({ error: "You can only delete events belonging to your family" });
       }
 
       await db.delete(scheduleEvents).where(eq(scheduleEvents.id, eventId));

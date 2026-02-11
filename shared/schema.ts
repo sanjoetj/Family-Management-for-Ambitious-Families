@@ -61,6 +61,14 @@ export const memberSettings = pgTable("member_settings", {
   notifications: boolean("notifications").default(true).notNull(),
 });
 
+export const apiKeys = pgTable("api_keys", {
+  id: varchar("id", { length: 50 }).primaryKey().default(sql`gen_random_uuid()`),
+  familyCode: varchar("family_code", { length: 50 }).notNull().references(() => families.code),
+  key: varchar("key", { length: 64 }).notNull().unique(),
+  label: text("label"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 export const familiesRelations = relations(families, ({ many }) => ({
   members: many(familyMembers),
   goals: many(goals),
@@ -104,12 +112,20 @@ export const memberSettingsRelations = relations(memberSettings, ({ one }) => ({
   }),
 }));
 
+export const apiKeysRelations = relations(apiKeys, ({ one }) => ({
+  family: one(families, {
+    fields: [apiKeys.familyCode],
+    references: [families.code],
+  }),
+}));
+
 export const insertFamilySchema = createInsertSchema(families);
 export const insertFamilyMemberSchema = createInsertSchema(familyMembers);
 export const insertGoalSchema = createInsertSchema(goals);
 export const insertMilestoneSchema = createInsertSchema(milestones);
 export const insertScheduleEventSchema = createInsertSchema(scheduleEvents);
 export const insertMemberSettingsSchema = createInsertSchema(memberSettings);
+export const insertApiKeySchema = createInsertSchema(apiKeys);
 
 export type Family = typeof families.$inferSelect;
 export type InsertFamily = z.infer<typeof insertFamilySchema>;
@@ -123,3 +139,5 @@ export type ScheduleEvent = typeof scheduleEvents.$inferSelect;
 export type InsertScheduleEvent = z.infer<typeof insertScheduleEventSchema>;
 export type MemberSettings = typeof memberSettings.$inferSelect;
 export type InsertMemberSettings = z.infer<typeof insertMemberSettingsSchema>;
+export type ApiKey = typeof apiKeys.$inferSelect;
+export type InsertApiKey = z.infer<typeof insertApiKeySchema>;
