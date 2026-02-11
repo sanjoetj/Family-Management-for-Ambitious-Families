@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { setFamilyCodeForRequests } from "@/lib/query-client";
+import { setFamilyCodeForRequests, queryClient } from "@/lib/query-client";
 
 const FAMILY_CODE_KEY = "@family_code";
 
@@ -38,6 +38,7 @@ export function FamilyCodeProvider({ children }: { children: ReactNode }) {
       await AsyncStorage.setItem(FAMILY_CODE_KEY, code);
       setFamilyCodeState(code);
       setFamilyCodeForRequests(code);
+      queryClient.invalidateQueries();
     } catch (error) {
       console.error("Error saving family code:", error);
       throw error;
@@ -49,6 +50,7 @@ export function FamilyCodeProvider({ children }: { children: ReactNode }) {
       await AsyncStorage.removeItem(FAMILY_CODE_KEY);
       setFamilyCodeState(null);
       setFamilyCodeForRequests(null);
+      queryClient.clear();
     } catch (error) {
       console.error("Error clearing family code:", error);
       throw error;
